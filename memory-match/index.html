@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b2b1d">
+  <title>Memory Match</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game" id="game">
+    <h1 class="sr-only">Memory Match</h1>
+
+    <header class="hud" aria-label="Elapsed time">
+      <span class="hud-value" id="timer">0:00.0</span>
+    </header>
+
+    <section class="board" id="board" aria-label="Memory Match board"></section>
+    <p class="sr-only" id="status" aria-live="polite"></p>
+  </main>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow">Table cleared</p>
+      <h2 id="overlay-title">Game Over</h2>
+
+      <div class="score-row">
+        <div class="score-item">
+          <span>Score</span>
+          <strong id="final-score">0:00.0</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+
+      <p class="record" id="record-message" hidden>New best time!</p>
+      <button class="new-game" id="new-game" type="button">New Game</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
