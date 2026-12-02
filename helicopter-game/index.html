@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Helicopter Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div class="hud-item">
+        <span class="hud-label">Distance:</span>
+        <span id="score" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Best</span>
+        <span id="best" class="hud-value">0</span>
+      </div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="panel">
+        <h1 class="title">Helicopter Game</h1>
+        <p class="subtitle">Hold to fly up, release to fall.</p>
+        <p class="hint">Mouse &middot; Touch &middot; Space / &uarr;</p>
+        <button id="start-btn" class="btn" type="button">Start Game</button>
+      </div>
+    </div>
+
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="panel">
+        <h2 class="title title-small">Game Over</h2>
+        <div class="scores">
+          <div class="score-row">
+            <span>Distance</span>
+            <span id="final-score" class="score-value">0</span>
+          </div>
+          <div class="score-row">
+            <span>Best</span>
+            <span id="final-best" class="score-value">0</span>
+          </div>
+        </div>
+        <button id="restart-btn" class="btn" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
