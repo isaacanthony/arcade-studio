@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade Studio</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #000;
+            min-height: 100vh;
+            padding: 20px 16px;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+            gap: 0 10px;
+        }
+        .game-card {
+            background: #1c1c1e;
+            border-radius: 16px;
+            padding: 8px 8px;
+            text-align: center;
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.15s, background 0.15s;
+        }
+        .game-card:active {
+            transform: scale(0.95);
+            background: #2c2c2e;
+        }
+        .game-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 8px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 44px;
+        }
+        .f-zero .game-icon {
+            background: linear-gradient(135deg, #1e3a8a, #0f172a);
+        }
+        .memory-match .game-icon {
+            background: linear-gradient(135deg, #f472b6, #db2777);
+        }
+        .flappy-bird .game-icon {
+            background: linear-gradient(135deg, #4ade80, #22c55e);
+        }
+        .helicopter-game .game-icon {
+            background: linear-gradient(135deg, #b45309, #78350f);
+        }
+        .wordle .game-icon {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+        }
+        .peg-solitaire .game-icon {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+        }
+        .slide-puzzle .game-icon {
+            background: linear-gradient(135deg, #a855f7, #9333ea);
+        }
+        .game-title {
+            display: block;
+            width: 100%;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #fff;
+            line-height: 1.2;
+            word-break: keep-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="games-grid">
+            <a href="./f-zero/" class="game-card f-zero">
+                <div class="game-icon">🏎️</div>
+                <div class="game-title">F-Zero</div>
+            </a>
+            <a href="./flappy-bird/" class="game-card flappy-bird">
+                <div class="game-icon">🐦</div>
+                <div class="game-title">Flappy Bird</div>
+            </a>
+            <a href="./helicopter-game/" class="game-card helicopter-game">
+                <div class="game-icon">🚁</div>
+                <div class="game-title">Helicopter Game</div>
+            </a>
+            <a href="./memory-match/" class="game-card memory-match">
+                <div class="game-icon">🧠</div>
+                <div class="game-title">Memory Match</div>
+            </a>
+            <a href="./peg-solitaire/" class="game-card peg-solitaire">
+                <div class="game-icon">♟️</div>
+                <div class="game-title">Peg Solitaire</div>
+            </a>
+            <a href="./slide-puzzle/" class="game-card slide-puzzle">
+                <div class="game-icon">🧩</div>
+                <div class="game-title">Slide Puzzle</div>
+            </a>
+            <a href="./wordle/" class="game-card wordle">
+                <div class="game-icon">📝</div>
+                <div class="game-title">Wordle</div>
+            </a>
+        </div>
+    </div>
+</body>
+</html>
