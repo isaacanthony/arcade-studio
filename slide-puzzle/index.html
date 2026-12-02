@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a170c" />
+  <title>Slide Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">▦</span>
+        <h1 class="brand-title">Slide Puzzle</h1>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="moves">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="timer">00:00</span>
+        </div>
+      </div>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Open settings">
+        <span aria-hidden="true">⚙️</span>
+      </button>
+    </header>
+
+    <main class="game">
+      <div id="board" class="board" style="--n: 3" role="grid" aria-label="Puzzle board"></div>
+      <p class="hint">Tap a tile next to the empty space to slide it.</p>
+    </main>
+  </div>
+
+  <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="overlay-card">
+      <div class="overlay-emoji" aria-hidden="true">🎉</div>
+      <h2 id="win-title" class="overlay-title">Puzzle Solved!</h2>
+      <p class="win-message" id="win-message">Nice work.</p>
+      <div class="result-list">
+        <div class="result-row">
+          <span>Time</span>
+          <strong id="win-time">00:00</strong>
+        </div>
+        <div class="result-row">
+          <span>Moves</span>
+          <strong id="win-moves">0</strong>
+        </div>
+        <div class="result-row">
+          <span>Best</span>
+          <strong id="win-best">—</strong>
+        </div>
+      </div>
+      <button id="new-game-btn" class="primary-btn" type="button">New Game</button>
+      <button id="win-settings-btn" class="ghost-btn" type="button">Change Board Size</button>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="overlay-card modal-card">
+      <h2 id="settings-title" class="overlay-title">Board Size</h2>
+      <p class="modal-sub">Choose your difficulty.</p>
+      <div class="size-options" role="radiogroup" aria-label="Board size">
+        <button class="size-btn" type="button" data-size="3" role="radio" aria-checked="true">
+          <span class="size-tiles">3 × 3</span>
+          <small class="size-label">Easy</small>
+        </button>
+        <button class="size-btn" type="button" data-size="4" role="radio" aria-checked="false">
+          <span class="size-tiles">4 × 4</span>
+          <small class="size-label">Medium</small>
+        </button>
+        <button class="size-btn" type="button" data-size="5" role="radio" aria-checked="false">
+          <span class="size-tiles">5 × 5</span>
+          <small class="size-label">Hard</small>
+        </button>
+      </div>
+      <button id="close-settings-btn" class="ghost-btn" type="button">Close</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
