@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Peg Solitaire - Classic triangle board game">
+  <title>Peg Solitaire</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-container">
+    <header class="game-header">
+      <h1>Peg Solitaire</h1>
+      <div class="gear-wrap">
+        <button class="gear-btn" id="gear-btn" aria-label="Board settings" aria-haspopup="true" aria-expanded="false" title="Board Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="24" height="24">
+            <path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/>
+          </svg>
+        </button>
+        <div class="gear-menu" id="gear-menu" role="menu" hidden>
+          <button class="shape-option" type="button" role="menuitemradio" data-shape="triangle" aria-checked="true">Triangle</button>
+          <button class="shape-option" type="button" role="menuitemradio" data-shape="cross" aria-checked="false">Cross</button>
+          <button class="shape-option" type="button" role="menuitemradio" data-shape="square" aria-checked="false">Square</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="board-section" aria-label="Game board">
+      <svg class="board-svg" id="board-svg" viewBox="0 0 400 350" role="application" aria-label="Peg Solitaire board with 15 holes arranged in a triangle">
+        <defs>
+          <radialGradient id="pegGrad" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stop-color="#ffe6b0"/>
+            <stop offset="40%" stop-color="#e0aa52"/>
+            <stop offset="75%" stop-color="#b9792f"/>
+            <stop offset="100%" stop-color="#7d4a17"/>
+          </radialGradient>
+          <radialGradient id="holeGrad" cx="50%" cy="42%" r="65%">
+            <stop offset="0%" stop-color="#050301"/>
+            <stop offset="72%" stop-color="#140b04"/>
+            <stop offset="100%" stop-color="#3a2410"/>
+          </radialGradient>
+          <filter id="peg-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000" flood-opacity="0.3"/>
+          </filter>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+        <g class="holes-layer" id="holes-layer"></g>
+        <g class="pegs-layer" id="pegs-layer"></g>
+      </svg>
+    </section>
+
+    <dialog class="game-dialog game-over-dialog" id="game-over-dialog" aria-labelledby="game-over-title">
+      <h3 class="game-over-title" id="game-over-title">Game Over</h3>
+      <p class="game-over-games" id="game-over-games"></p>
+      <div class="score-chart" id="score-chart"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-primary" id="new-game-btn" type="button">New Game</button>
+      </div>
+    </dialog>
+
+    <dialog class="game-dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h3 id="confirm-title">New Game?</h3>
+      <p id="confirm-message">Current game will be lost. Start a new game?</p>
+      <div class="dialog-actions">
+        <button class="btn btn-secondary" id="confirm-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="confirm-ok" type="button" autofocus>New Game</button>
+      </div>
+    </dialog>
+
+    <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
