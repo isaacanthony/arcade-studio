@@ -102,6 +102,36 @@ body {
   display: none;
 }
 
+.overlay-start {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  cursor: pointer;
+}
+
+.start-prompt {
+  color: #ffffff;
+  font-family: "Courier New", ui-monospace, "Lucida Console", monospace;
+  font-size: clamp(1.3rem, 4.5vw, 2rem);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.35);
+  transform: translateY(clamp(-120px, -14vh, -55px));
+  animation: prompt-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes prompt-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
 .panel {
   width: min(92vw, 420px);
   padding: clamp(24px, 5vw, 36px) clamp(22px, 5vw, 34px);
@@ -139,7 +169,7 @@ body {
 }
 
 .title-small {
-  font-size: clamp(1.6rem, 6.5vw, 2.1rem);
+  font-size: clamp(2.1rem, 8.5vw, 3rem);
 }
 
 .subtitle {
@@ -159,20 +189,18 @@ body {
 }
 
 .scores {
-  margin: 22px 0 4px;
+  margin: 10px 0 4px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
 }
 
 .score-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: rgba(102, 255, 85, 0.06);
-  border: 1px solid rgba(102, 255, 85, 0.22);
-  border-radius: 12px;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 2px 0;
   font-size: 0.92rem;
   font-weight: 600;
   color: #b8e0ad;
@@ -202,6 +230,15 @@ body {
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+
+#restart-btn {
+  display: block;
+  width: 80%;
+  min-height: 46px;
+  margin: 20px auto 0;
+  padding: 11px 22px;
+  font-size: 1rem;
 }
 
 .btn:hover {
@@ -234,5 +271,28 @@ body {
   }
   .btn {
     margin-top: 16px;
+  }
+}
+
+.confetti {
+  position: fixed;
+  top: -10px;
+  z-index: 1000;
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  animation: confetti-fall 3s ease-out forwards;
+}
+
+@keyframes confetti-fall {
+  to {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
   }
 }

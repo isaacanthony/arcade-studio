@@ -26,6 +26,7 @@ const CONFIG = {
   THRUST: 3300,
   MAX_UP: 520,
   MAX_DOWN: 720,
+  START_BOOST: 437,
 
   SCORE_DIV: 16,
 
@@ -46,7 +47,6 @@ const startOverlay = document.getElementById('start-overlay');
 const gameoverOverlay = document.getElementById('gameover-overlay');
 const finalScoreEl = document.getElementById('final-score');
 const finalBestEl = document.getElementById('final-best');
-const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
 
 const view = { dpr: 1, cssW: 0, cssH: 0, scale: 1, offsetX: 0, offsetY: 0 };
@@ -60,7 +60,6 @@ let highScore = 0;
 let distance = 0;
 let speed = CONFIG.BASE_SPEED;
 let rotorAngle = 0;
-let readyTime = 0;
 
 let heli = { y: CONFIG.H / 2, vy: 0, tilt: 0 };
 let segments = [];
@@ -102,7 +101,9 @@ function resize() {
   CONFIG.W = worldW;
   CONFIG.HELI_X = Math.max(115, worldW * 0.2 - 5);
 
-  if (segments.length > 1) {
+  if (state === STATE.READY) {
+    buildInitialSegments();
+  } else if (segments.length > 1) {
     while (segments.length > 2 && segments[1].x <= 0) segments.shift();
     while (segments[segments.length - 1].x < CONFIG.W + CONFIG.SPACING) {
       const last = segments[segments.length - 1];
@@ -163,13 +164,10 @@ function makeSegment(prevX, prevCenter, height) {
 }
 
 function buildInitialSegments() {
+  /* Start with a flat, centered tunnel; it only begins to vary once play starts. */
   segments = [];
-  let prev = makeSegment(-CONFIG.SPACING, null, CONFIG.START_GAP);
-  segments.push(prev);
-  while (segments[segments.length - 1].x < CONFIG.W + CONFIG.SPACING) {
-    const last = segments[segments.length - 1];
-    prev = makeSegment(last.x + CONFIG.SPACING, last.gapCenter, gapHeightForDifficulty());
-    segments.push(prev);
+  for (let x = -CONFIG.SPACING; x < CONFIG.W + CONFIG.SPACING; x += CONFIG.SPACING) {
+    segments.push({ x, gapCenter: CONFIG.H / 2, gapHeight: CONFIG.START_GAP });
   }
 }
 
@@ -250,10 +248,15 @@ function updateObstacles(dt) {
 function updatePuffs(dt) {
   puffTimer -= dt;
   if (puffTimer <= 0) {
-    puffTimer = 0.04;
+    puffTimer = 0.06;
+    /* Spawn at the tail rotor (local -62, -13), following the heli's tilt. */
+    const tailX = -62 * CONFIG.HELI_SCALE;
+    const tailY = -13 * CONFIG.HELI_SCALE;
+    const cos = Math.cos(heli.tilt);
+    const sin = Math.sin(heli.tilt);
     puffs.push({
-      x: CONFIG.HELI_X - 48 + Math.random() * 8,
-      y: heli.y + 3 + (Math.random() * 8 - 4),
+      x: CONFIG.HELI_X + tailX * cos - tailY * sin + (Math.random() * 6 - 3),
+      y: heli.y + tailX * sin + tailY * cos + 4 + (Math.random() * 6 - 3),
       r: 3 + Math.random() * 3,
       life: 1.15,
       maxLife: 1.15,
@@ -281,7 +284,6 @@ function resetGame() {
   distance = 0;
   speed = CONFIG.BASE_SPEED;
   rotorAngle = 0;
-  readyTime = 0;
   isThrusting = false;
   heli = { y: CONFIG.H / 2, vy: 0, tilt: 0 };
   obstacles = [];
@@ -293,9 +295,19 @@ function resetGame() {
   updateHud(true);
 }
 
+function returnToStart() {
+  state = STATE.READY;
+  resetGame();
+  document.querySelectorAll('.confetti').forEach((el) => el.remove());
+  gameoverOverlay.classList.add('hidden');
+  startOverlay.classList.remove('hidden');
+}
+
 function startGame() {
   resetGame();
   state = STATE.PLAYING;
+  /* Give the helicopter a one-time upward kick as play begins. */
+  heli.vy = -CONFIG.START_BOOST;
   startOverlay.classList.add('hidden');
   gameoverOverlay.classList.add('hidden');
 }
@@ -304,6 +316,7 @@ function endGame() {
   if (state === STATE.OVER) return;
   state = STATE.OVER;
   isThrusting = false;
+  const isNewHighScore = highScore > 0 && score > highScore;
   if (score > highScore) {
     highScore = score;
     saveHighScore();
@@ -312,6 +325,31 @@ function endGame() {
   finalScoreEl.textContent = String(score);
   finalBestEl.textContent = String(highScore);
   gameoverOverlay.classList.remove('hidden');
+  if (isNewHighScore) launchConfetti();
+}
+
+function launchConfetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const colors = ['#c0392b', '#e74c3c', '#f39c12', '#f1c40f', '#27ae60', '#2ecc71', '#3498db', '#9b59b6', '#e91e63'];
+  const confettiCount = 50;
+
+  for (let i = 0; i < confettiCount; i++) {
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti';
+    confetti.style.left = `${Math.random() * 100}vw`;
+    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+    confetti.style.animationDelay = `${Math.random() * 0.5}s`;
+    confetti.style.animationDuration = `${2 + Math.random() * 2}s`;
+    const size = 6 + Math.random() * 8;
+    confetti.style.width = `${size}px`;
+    confetti.style.height = confetti.style.width;
+    confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+    document.body.appendChild(confetti);
+
+    setTimeout(() => confetti.remove(), 4000);
+  }
 }
 
 function updateHud(force) {
@@ -344,7 +382,7 @@ function onKeyDown(e) {
   if (state === STATE.READY) {
     startGame();
   } else if (state === STATE.OVER) {
-    startGame();
+    returnToStart();
   } else {
     thrustOn();
   }
@@ -386,11 +424,11 @@ window.addEventListener('keydown', onKeyDown);
 window.addEventListener('keyup', onKeyUp);
 window.addEventListener('blur', thrustOff);
 
-startBtn.addEventListener('click', function () {
-  startGame();
+startOverlay.addEventListener('click', function () {
+  if (state === STATE.READY) startGame();
 });
 restartBtn.addEventListener('click', function () {
-  startGame();
+  returnToStart();
 });
 
 function preventDoubleTapZoom(e) {
@@ -406,10 +444,9 @@ function update(dt) {
   rotorAngle += dt * (state === STATE.OVER ? 9 : 34);
 
   if (state === STATE.READY) {
-    readyTime += dt;
-    heli.y = CONFIG.H / 2 + Math.sin(readyTime * 2.2) * 7;
-    heli.vy = Math.cos(readyTime * 2.2) * 2.2;
-    heli.tilt = Math.sin(readyTime * 2.2) * 0.05;
+    heli.y = CONFIG.H / 2;
+    heli.vy = 0;
+    heli.tilt = 0;
     updateHud(false);
     return;
   }
@@ -566,8 +603,8 @@ function drawObstacles() {
 function drawPuffs() {
   for (const p of puffs) {
     const a = Math.max(0, p.life / p.maxLife);
-    ctx.globalAlpha = a * 0.55;
-    ctx.fillStyle = '#a0a0a0';
+    ctx.globalAlpha = a * 0.6;
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fill();

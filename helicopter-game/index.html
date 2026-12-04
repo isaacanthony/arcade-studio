@@ -12,22 +12,17 @@
 
     <div id="hud">
       <div class="hud-item">
-        <span class="hud-label">Distance:</span>
+        <span class="hud-label">Score:</span>
         <span id="score" class="hud-value">0</span>
       </div>
       <div class="hud-item">
-        <span class="hud-label">Best</span>
+        <span class="hud-label">Best:</span>
         <span id="best" class="hud-value">0</span>
       </div>
     </div>
 
-    <div id="start-overlay" class="overlay">
-      <div class="panel">
-        <h1 class="title">Helicopter Game</h1>
-        <p class="subtitle">Hold to fly up, release to fall.</p>
-        <p class="hint">Mouse &middot; Touch &middot; Space / &uarr;</p>
-        <button id="start-btn" class="btn" type="button">Start Game</button>
-      </div>
+    <div id="start-overlay" class="overlay overlay-start">
+      <p class="start-prompt">Click to Start</p>
     </div>
 
     <div id="gameover-overlay" class="overlay hidden">
@@ -35,7 +30,7 @@
         <h2 class="title title-small">Game Over</h2>
         <div class="scores">
           <div class="score-row">
-            <span>Distance</span>
+            <span>Score</span>
             <span id="final-score" class="score-value">0</span>
           </div>
           <div class="score-row">
