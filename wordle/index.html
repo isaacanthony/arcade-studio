@@ -10,25 +10,6 @@
 </head>
 <body>
   <div class="app-container">
-    <header class="header">
-      <h1 class="game-title">WORDLE</h1>
-      <div class="header-actions">
-        <button id="settings-btn" class="icon-btn" aria-label="Settings" title="Settings">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
-        <button id="stats-btn" class="icon-btn" aria-label="Statistics" title="Statistics">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
-          </svg>
-        </button>
-      </div>
-    </header>
-
     <main class="main-content" role="main">
       <div id="message-area" class="message-area" aria-live="polite" aria-atomic="true"></div>
 
@@ -50,7 +31,6 @@
       <div class="modal-content stats-modal-content">
         <header class="modal-header">
           <h2 id="stats-title">Statistics</h2>
-          <button class="modal-close" aria-label="Close statistics">&times;</button>
         </header>
         <div class="modal-body">
           <div class="stats-summary">
@@ -78,51 +58,6 @@
           <div class="stats-actions">
             <button id="new-game-btn" class="btn btn-primary">New Game</button>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="settings-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
-      <div class="modal-backdrop"></div>
-      <div class="modal-content settings-modal-content">
-        <header class="modal-header">
-          <h2 id="settings-title">Settings</h2>
-          <button class="modal-close" aria-label="Close settings">&times;</button>
-        </header>
-        <div class="modal-body">
-          <fieldset class="setting-group">
-            <legend>Game Options</legend>
-            <label class="setting-toggle">
-              <input type="checkbox" id="hard-mode-toggle" role="switch">
-              <span class="toggle-slider"></span>
-              <span class="setting-label">Hard Mode</span>
-              <span class="setting-desc">Any revealed hints must be used in subsequent guesses</span>
-            </label>
-          </fieldset>
-          <fieldset class="setting-group">
-            <legend>Appearance</legend>
-            <label class="setting-toggle">
-              <input type="checkbox" id="dark-mode-toggle" role="switch">
-              <span class="toggle-slider"></span>
-              <span class="setting-label">Dark Mode</span>
-              <span class="setting-desc">Use dark color scheme</span>
-            </label>
-            <label class="setting-toggle">
-              <input type="checkbox" id="high-contrast-toggle" role="switch">
-              <span class="toggle-slider"></span>
-              <span class="setting-label">High Contrast</span>
-              <span class="setting-desc">Increase color contrast for accessibility</span>
-            </label>
-          </fieldset>
-          <fieldset class="setting-group">
-            <legend>Animation</legend>
-            <label class="setting-toggle">
-              <input type="checkbox" id="reduce-motion-toggle" role="switch">
-              <span class="toggle-slider"></span>
-              <span class="setting-label">Reduce Motion</span>
-              <span class="setting-desc">Disable flip and slide animations</span>
-            </label>
-          </fieldset>
         </div>
       </div>
     </div>

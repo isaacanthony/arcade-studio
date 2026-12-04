@@ -8,7 +8,7 @@
     currentCol: 0,
     gameOver: false,
     won: false,
-    hardMode: false,
+    hardMode: true,
     targetWord: '',
     guesses: [],
     revealedHints: { correct: {}, present: {}, absent: new Set() },
@@ -18,13 +18,7 @@
       won: 0,
       currentStreak: 0,
       maxStreak: 0,
-      guessDistribution: [0, 0, 0, 0, 0, 0]
-    },
-    settings: {
-      hardMode: false,
-      darkMode: false,
-      highContrast: false,
-      reduceMotion: false
+      guessDistribution: [0, 0, 0, 0, 0, 0, 0]
     }
   };
 
@@ -33,15 +27,8 @@
     keyboard: null,
     messageArea: null,
     statsModal: null,
-    settingsModal: null,
     toast: null,
     newGameBtn: null,
-    settingsBtn: null,
-    statsBtn: null,
-    hardModeToggle: null,
-    darkModeToggle: null,
-    highContrastToggle: null,
-    reduceMotionToggle: null,
     distributionChart: null,
     statPlayed: null,
     statWinPct: null,
@@ -56,15 +43,8 @@
     DOM.keyboard = document.getElementById('keyboard');
     DOM.messageArea = document.getElementById('message-area');
     DOM.statsModal = document.getElementById('stats-modal');
-    DOM.settingsModal = document.getElementById('settings-modal');
     DOM.toast = document.getElementById('toast');
     DOM.newGameBtn = document.getElementById('new-game-btn');
-    DOM.settingsBtn = document.getElementById('settings-btn');
-    DOM.statsBtn = document.getElementById('stats-btn');
-    DOM.hardModeToggle = document.getElementById('hard-mode-toggle');
-    DOM.darkModeToggle = document.getElementById('dark-mode-toggle');
-    DOM.highContrastToggle = document.getElementById('high-contrast-toggle');
-    DOM.reduceMotionToggle = document.getElementById('reduce-motion-toggle');
     DOM.distributionChart = document.getElementById('distribution-chart');
     DOM.statPlayed = document.getElementById('stat-played');
     DOM.statWinPct = document.getElementById('stat-win-pct');
@@ -138,38 +118,10 @@
     return WORD_LIST[index].toUpperCase();
   }
 
-  function loadSettings() {
-    try {
-      const saved = localStorage.getItem('wordle_settings');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        STATE.settings = { ...STATE.settings, ...parsed };
-        applySettings();
-      }
-    } catch (e) {
-      console.warn('Failed to load settings:', e);
-    }
-  }
-
-  function saveSettings() {
-    try {
-      localStorage.setItem('wordle_settings', JSON.stringify(STATE.settings));
-    } catch (e) {
-      console.warn('Failed to save settings:', e);
-    }
-  }
-
   function applySettings() {
-    document.documentElement.dataset.theme = STATE.settings.darkMode ? 'dark' : 'light';
-    document.documentElement.dataset.highContrast = STATE.settings.highContrast ? 'true' : 'false';
-    document.documentElement.dataset.reduceMotion = STATE.settings.reduceMotion ? 'true' : 'false';
-
-    DOM.hardModeToggle.checked = STATE.settings.hardMode;
-    DOM.darkModeToggle.checked = STATE.settings.darkMode;
-    DOM.highContrastToggle.checked = STATE.settings.highContrast;
-    DOM.reduceMotionToggle.checked = STATE.settings.reduceMotion;
-
-    STATE.hardMode = STATE.settings.hardMode;
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.highContrast = 'false';
+    document.documentElement.dataset.reduceMotion = 'false';
   }
 
   function loadStats() {
@@ -178,6 +130,13 @@
       if (saved) {
         const parsed = JSON.parse(saved);
         STATE.stats = { ...STATE.stats, ...parsed };
+
+        // Migrate older saved stats that lack the losses (X) bucket.
+        const dist = Array.isArray(STATE.stats.guessDistribution)
+          ? STATE.stats.guessDistribution
+          : [];
+        STATE.stats.guessDistribution = [0, 0, 0, 0, 0, 0, 0]
+          .map((_, i) => Number(dist[i]) || 0);
       }
     } catch (e) {
       console.warn('Failed to load stats:', e);
@@ -375,7 +334,7 @@
 
     for (const [pos, letter] of Object.entries(STATE.revealedHints.correct)) {
       if (guessChars[pos] !== letter) {
-        showMessage(`Must use "${letter}" in position ${parseInt(pos) + 1}`);
+        showMessage(`Must use "${letter}" in position ${parseInt(pos) + 1}`, true);
         return false;
       }
     }
@@ -383,7 +342,7 @@
     for (const [letter, requiredCount] of Object.entries(STATE.revealedHints.present)) {
       const countInGuess = guessChars.filter(c => c === letter).length;
       if (countInGuess < requiredCount) {
-        showMessage(`Must use "${letter}"`);
+        showMessage(`Must use "${letter}"`, true);
         return false;
       }
     }
@@ -440,8 +399,9 @@
     setTimeout(() => board.classList.remove('shaking'), 400);
   }
 
-  function showMessage(text) {
+  function showMessage(text, isError = false) {
     DOM.messageArea.textContent = text;
+    DOM.messageArea.classList.toggle('error', isError);
     DOM.messageArea.style.opacity = '1';
     setTimeout(() => {
       DOM.messageArea.style.opacity = '0';
@@ -473,7 +433,7 @@
   }
 
   function hapticFeedback(type) {
-    if (navigator.vibrate && !STATE.settings.reduceMotion) {
+    if (navigator.vibrate) {
       const patterns = {
         light: [10],
         medium: [20],
@@ -524,7 +484,7 @@
 
   function submitGuess() {
     if (STATE.currentCol !== 5) {
-      showMessage('Not enough letters');
+      showMessage('Not enough letters', true);
       announceToScreenReader('Not enough letters', 'assertive');
       shakeRow(STATE.currentRow);
       hapticFeedback('error');
@@ -538,7 +498,7 @@
       .join('');
 
     if (!WORD_LIST_SET.has(guess.toLowerCase())) {
-      showMessage('Not in word list');
+      showMessage('Not in word list', true);
       announceToScreenReader('Not in word list', 'assertive');
       shakeRow(STATE.currentRow);
       hapticFeedback('error');
@@ -589,40 +549,62 @@
   function handleLoss() {
     STATE.stats.played++;
     STATE.stats.currentStreak = 0;
+    STATE.stats.guessDistribution[6]++;
     saveStats();
     saveGameState();
-    setTimeout(() => {
-      showMessage(`The word was ${STATE.targetWord}`);
-      announceToScreenReader(`Game over. The word was ${STATE.targetWord}`, 'assertive');
-      hapticFeedback('heavy');
-      setTimeout(showStatsModal, 2000);
-    }, 500);
+    announceToScreenReader(`Game over. The word was ${STATE.targetWord}`, 'assertive');
+    hapticFeedback('heavy');
+    setTimeout(showStatsModal, 500);
+  }
+
+  function updateStatsDisplay() {
+    DOM.statPlayed.textContent = STATE.stats.played;
+    const winPct = STATE.stats.played > 0
+      ? Math.round((STATE.stats.won / STATE.stats.played) * 100)
+      : 0;
+    DOM.statWinPct.textContent = `${winPct}%`;
+    DOM.statCurrentStreak.textContent = STATE.stats.currentStreak;
+    DOM.statMaxStreak.textContent = STATE.stats.maxStreak;
+
+    DOM.distributionChart.innerHTML = '';
+    const maxDist = Math.max(...STATE.stats.guessDistribution, 1);
+    const totalDist = STATE.stats.guessDistribution.reduce((sum, n) => sum + n, 0);
+
+    STATE.stats.guessDistribution.forEach((count, i) => {
+      const row = document.createElement('div');
+      row.className = 'distribution-row';
+      const percentage = maxDist > 0 ? (count / maxDist) * 100 : 0;
+      const percentOfTotal = totalDist > 0 ? Math.round((count / totalDist) * 100) : 0;
+      const label = i === 6 ? 'X' : i + 1;
+      const isLoss = i === 6;
+      row.innerHTML = `
+        <span class="distribution-label">${label}</span>
+        <div class="distribution-bar-container">
+          <div class="distribution-bar${count > 0 ? ' has-value' : ''}${isLoss ? ' loss' : ''}" style="width: ${percentage}%">
+            ${count > 0 ? `<span class="distribution-percent">${percentOfTotal}%</span>` : ''}
+          </div>
+        </div>
+      `;
+      DOM.distributionChart.appendChild(row);
+    });
   }
 
   function showStatsModal() {
     updateStatsDisplay();
+    // Show the word across the top of the overlay
+    const statsTitle = document.getElementById('stats-title');
+    if (statsTitle) statsTitle.textContent = STATE.targetWord;
     DOM.lastFocusedElement = document.activeElement;
     DOM.statsModal.hidden = false;
     trapFocus(DOM.statsModal);
-    DOM.newGameBtn.focus();
+    if (DOM.newGameBtn) DOM.newGameBtn.focus();
   }
 
   function hideStatsModal() {
     DOM.statsModal.hidden = true;
-    if (DOM.lastFocusedElement) {
-      DOM.lastFocusedElement.focus();
-    }
-  }
-
-  function showSettingsModal() {
-    DOM.lastFocusedElement = document.activeElement;
-    DOM.settingsModal.hidden = false;
-    trapFocus(DOM.settingsModal);
-    DOM.hardModeToggle.focus();
-  }
-
-  function hideSettingsModal() {
-    DOM.settingsModal.hidden = true;
+    // Restore the modal title
+    const statsTitle = document.getElementById('stats-title');
+    if (statsTitle) statsTitle.textContent = 'Statistics';
     if (DOM.lastFocusedElement) {
       DOM.lastFocusedElement.focus();
     }
@@ -648,33 +630,6 @@
           firstElement.focus();
         }
       }
-    });
-  }
-
-  function updateStatsDisplay() {
-    DOM.statPlayed.textContent = STATE.stats.played;
-    const winPct = STATE.stats.played > 0
-      ? Math.round((STATE.stats.won / STATE.stats.played) * 100)
-      : 0;
-    DOM.statWinPct.textContent = `${winPct}%`;
-    DOM.statCurrentStreak.textContent = STATE.stats.currentStreak;
-    DOM.statMaxStreak.textContent = STATE.stats.maxStreak;
-
-    DOM.distributionChart.innerHTML = '';
-    const maxDist = Math.max(...STATE.stats.guessDistribution, 1);
-
-    STATE.stats.guessDistribution.forEach((count, i) => {
-      const row = document.createElement('div');
-      row.className = 'distribution-row';
-      const percentage = maxDist > 0 ? (count / maxDist) * 100 : 0;
-      row.innerHTML = `
-        <span class="distribution-label">${i + 1}</span>
-        <div class="distribution-bar-container">
-          <div class="distribution-bar" style="width: ${percentage}%"></div>
-        </div>
-        <span class="distribution-count">${count}</span>
-      `;
-      DOM.distributionChart.appendChild(row);
     });
   }
 
@@ -725,51 +680,20 @@
       touchHandled = false;
     }, { passive: true });
 
-    DOM.settingsBtn.addEventListener('click', showSettingsModal);
-    DOM.statsBtn.addEventListener('click', showStatsModal);
     DOM.newGameBtn.addEventListener('click', () => {
       hideStatsModal();
       newGame();
     });
 
     DOM.modalCloses.forEach(btn => {
-      btn.addEventListener('click', () => {
-        hideStatsModal();
-        hideSettingsModal();
-      });
+      btn.addEventListener('click', hideStatsModal);
     });
 
     DOM.statsModal.querySelector('.modal-backdrop').addEventListener('click', hideStatsModal);
-    DOM.settingsModal.querySelector('.modal-backdrop').addEventListener('click', hideSettingsModal);
-
-    DOM.hardModeToggle.addEventListener('change', () => {
-      STATE.settings.hardMode = DOM.hardModeToggle.checked;
-      STATE.hardMode = STATE.settings.hardMode;
-      saveSettings();
-    });
-
-    DOM.darkModeToggle.addEventListener('change', () => {
-      STATE.settings.darkMode = DOM.darkModeToggle.checked;
-      applySettings();
-      saveSettings();
-    });
-
-    DOM.highContrastToggle.addEventListener('change', () => {
-      STATE.settings.highContrast = DOM.highContrastToggle.checked;
-      applySettings();
-      saveSettings();
-    });
-
-    DOM.reduceMotionToggle.addEventListener('change', () => {
-      STATE.settings.reduceMotion = DOM.reduceMotionToggle.checked;
-      applySettings();
-      saveSettings();
-    });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         hideStatsModal();
-        hideSettingsModal();
       }
     });
 
@@ -784,10 +708,14 @@
   }
 
   function init() {
+    // Remove any stale debug overlay left in cached markup
+    const staleDebugLog = document.getElementById('debug-log');
+    if (staleDebugLog) staleDebugLog.remove();
+
     initDOM();
     createBoard();
     createKeyboard();
-    loadSettings();
+    applySettings();
     loadStats();
 
     localStorage.removeItem('wordle_game_state');
