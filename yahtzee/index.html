@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f4ecd8">
   <title>Yahtzee — One Player</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <div class="app" id="app">
     <header class="masthead">
       <h1 class="logo">
         <span class="logo-yahtzee">YAHTZEE</span>
-        <span class="logo-sub">One Player &middot; 13 Rounds</span>
       </h1>
       <div class="hud" aria-label="Game totals">
         <div class="hud-item">
@@ -35,19 +35,11 @@
 
         <div class="dice-tray" id="dice-tray" role="group" aria-label="Dice"></div>
 
-        <p class="hint" id="hint">Roll the dice to begin.</p>
         <button class="roll-btn" id="roll-btn" type="button">Roll Dice</button>
-
-        <div class="rules-note">
-          <p><strong>How to play:</strong> Roll up to three times. Click a die to keep it, then reroll the rest. Click a scorecard box to lock in that pattern and start the next round.</p>
-        </div>
       </section>
 
       <section class="scorecard" aria-label="Scorecard">
-        <div class="scorecard-head" aria-hidden="true">
-          <span>Category</span>
-          <span>Score</span>
-        </div>
+        <div class="scorecard-head" aria-hidden="true">Scorecard</div>
 
         <div class="score-section">
           <h2 class="section-title">Upper Section</h2>
