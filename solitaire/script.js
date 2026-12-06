@@ -320,7 +320,23 @@
     clearCards(wasteEl);
     if (!state.waste.length) return;
 
-    // Draw-one: only the top waste card is shown and playable.
+    // Draw-one: only the top waste card is playable. The card directly beneath
+    // it is painted too (hidden behind the top card), so dragging the top card
+    // away reveals the next card instead of the bare felt. When the waste has
+    // just one card, there is nothing underneath and the felt shows through.
+    const under = state.waste[state.waste.length - 2];
+    if (under) {
+      const underEl = createCardEl(under, true);
+      underEl.classList.add("is-static");
+      underEl.style.left = "0px";
+      underEl.style.top = "0px";
+      underEl.style.zIndex = "0";
+      underEl.style.pointerEvents = "none";
+      underEl.dataset.pileType = "waste";
+      underEl.dataset.cardIndex = String(state.waste.length - 2);
+      wasteEl.appendChild(underEl);
+    }
+
     const card = state.waste[state.waste.length - 1];
     const el = createCardEl(card, true);
     el.classList.add("is-draggable");

@@ -125,15 +125,6 @@ button {
     5px 6px 0 rgba(30, 26, 22, 0.3);
 }
 
-.logo-sub {
-  padding-left: 3px;
-  color: var(--gold-light);
-  font-size: clamp(0.6rem, 1.6vw, 0.78rem);
-  font-weight: 800;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-}
-
 .hud {
   position: relative;
   z-index: 1;
@@ -368,13 +359,8 @@ button {
 
 /* ---------- Controls ---------- */
 
-.hint {
-  min-height: 2.8em;
-  margin: 16px 0 12px;
-  color: #6b5940;
-  font-size: clamp(0.78rem, 1.4vw, 0.9rem);
-  line-height: 1.45;
-  text-align: center;
+.play-panel .roll-btn {
+  margin-top: clamp(10px, 1.8vw, 16px);
 }
 
 .roll-btn {
@@ -429,21 +415,6 @@ button {
   cursor: default;
 }
 
-.rules-note {
-  margin-top: 18px;
-  padding-top: 14px;
-  color: #756348;
-  border-top: 1px dashed #c3b491;
-  font-size: 0.76rem;
-  line-height: 1.5;
-}
-
-.rules-note strong {
-  color: var(--red);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 /* ---------- Scorecard ---------- */
 
 .scorecard {
@@ -457,8 +428,9 @@ button {
 }
 
 .scorecard-head {
-  display: grid;
-  grid-template-columns: 1fr 64px;
+  display: flex;
+  align-items: center;
+  min-height: 27px;
   padding: 8px 14px;
   color: var(--paper);
   background: var(--ink);
@@ -466,10 +438,6 @@ button {
   font-weight: 900;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-}
-
-.scorecard-head span:last-child {
-  text-align: right;
 }
 
 .score-section {
@@ -492,7 +460,7 @@ button {
 }
 
 .score-rows {
-  padding: 0 14px;
+  padding: 0;
 }
 
 .score-row {
@@ -522,9 +490,9 @@ button {
 .score-name {
   display: flex;
   align-items: center;
-  min-height: 31px;
-  padding: 5px 8px 5px 2px;
-  font-size: clamp(0.7rem, 1.35vw, 0.82rem);
+  min-height: 48px;
+  padding: 11px 8px 11px 16px;
+  font-size: clamp(0.72rem, 1.35vw, 0.85rem);
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -534,10 +502,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 5px 8px;
+  padding: 11px 22px 11px 8px;
   border-left: 1px solid var(--line);
   font-family: "Courier New", ui-monospace, monospace;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -830,10 +798,6 @@ button {
     font-size: 1.25rem;
   }
 
-  .logo-sub {
-    letter-spacing: 0.18em;
-  }
-
   .dice-tray {
     min-height: 100px;
     gap: 6px;
@@ -844,12 +808,8 @@ button {
     border-radius: 10px;
   }
 
-  .scorecard-head {
-    grid-template-columns: 1fr 52px;
-  }
-
   .score-rows {
-    padding: 0 10px;
+    padding: 0;
   }
 
   .score-row {
@@ -857,13 +817,13 @@ button {
   }
 
   .score-name {
-    min-height: 29px;
-    padding-right: 4px;
+    min-height: 46px;
+    padding: 10px 4px 10px 12px;
   }
 
   .score-value {
-    padding: 4px 5px;
-    font-size: 0.82rem;
+    padding: 10px 15px 10px 5px;
+    font-size: 0.88rem;
   }
 
   .score-summary {

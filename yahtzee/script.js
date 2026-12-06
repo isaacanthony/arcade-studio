@@ -75,7 +75,6 @@ const highScoreEl = document.getElementById('high-score');
 const turnLabelEl = document.getElementById('turn-label');
 const rollsLeftEl = document.getElementById('rolls-left');
 const diceTray = document.getElementById('dice-tray');
-const hintEl = document.getElementById('hint');
 const rollBtn = document.getElementById('roll-btn');
 const upperRowsEl = document.getElementById('upper-rows');
 const lowerRowsEl = document.getElementById('lower-rows');
@@ -549,24 +548,11 @@ function updateControls() {
   } else if (allKept) {
     rollBtn.textContent = 'All Dice Kept';
   } else {
-    rollBtn.textContent = `Roll Again (${rollsLeft} left)`;
+    rollBtn.textContent = 'Roll Again';
   }
 
   turnLabelEl.textContent = `Round ${Math.min(state.turn, CATEGORIES.length)} of ${CATEGORIES.length}`;
   rollsLeftEl.textContent = `${rollsLeft} roll${rollsLeft === 1 ? '' : 's'} left`;
-  hintEl.textContent = getHint(rollsLeft, allKept);
-}
-
-function getHint(rollsLeft, allKept) {
-  if (state.phase === 'over') return 'Game complete. Check your final score.';
-  if (state.isRolling) return 'Rolling the dice…';
-  if (state.phase === 'ready') {
-    return `Round ${state.turn} of ${CATEGORIES.length} — roll all five dice to begin.`;
-  }
-  if (state.rollsUsed >= MAX_ROLLS) return 'No rolls left — choose a category to score.';
-  if (allKept) return 'All dice kept — choose a category, or release a die to reroll.';
-
-  return `${rollsLeft} roll${rollsLeft === 1 ? '' : 's'} left — click dice to keep them, then reroll or choose a category.`;
 }
 
 function announce(message) {

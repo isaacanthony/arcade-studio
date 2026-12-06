@@ -31,6 +31,7 @@ const CONFIG = {
   SCORE_DIV: 16,
 
   WALL_STEP: 16,
+  BLADE_HIT_PAD: 2,
   OBSTACLE_WIDTH: 43,
   OBSTACLE_SPAWN_MIN: 850,
   OBSTACLE_SPAWN_MAX: 1500,
@@ -483,6 +484,165 @@ function update(dt) {
   updateHud(false);
 }
 
+/* Blade collision shapes, in world space. Mirrors the rotor geometry used
+   by drawHelicopter(), plus a small pad so grazing the edge counts. */
+function bladeEllipses() {
+  const scale = CONFIG.HELI_SCALE;
+  const cos = Math.cos(heli.tilt);
+  const sin = Math.sin(heli.tilt);
+
+  function place(localX, localY, radiusX, radiusY, extraAngle) {
+    const x = localX * scale;
+    const y = localY * scale;
+    return {
+      x: CONFIG.HELI_X + x * cos - y * sin,
+      y: heli.y + x * sin + y * cos,
+      rx: radiusX * scale + CONFIG.BLADE_HIT_PAD,
+      ry: radiusY * scale + CONFIG.BLADE_HIT_PAD,
+      angle: heli.tilt + extraAngle,
+    };
+  }
+
+  return [
+    /* Main rotor disc (local 2,-27 with a -0.07 tilt) */
+    place(2, -27, 66, 21, -0.07),
+    /* Tail rotor swept disc (local -62,-13, max radius 10) */
+    place(-62, -13, 10, 10, 0),
+  ];
+}
+
+/* Vertical extent of a rotated ellipse at the given world x. */
+function ellipseVerticalSpan(e, x) {
+  const ca = Math.cos(e.angle);
+  const sa = Math.sin(e.angle);
+  const dx = x - e.x;
+  const a2 = e.rx * e.rx;
+  const b2 = e.ry * e.ry;
+
+  const qa = (sa * sa) / a2 + (ca * ca) / b2;
+  const qb = 2 * dx * sa * ca * (1 / a2 - 1 / b2);
+  const qc = (dx * dx * ca * ca) / a2 + (dx * dx * sa * sa) / b2 - 1;
+
+  let disc = qb * qb - 4 * qa * qc;
+  if (disc < 0) {
+    if (disc > -1e-9) disc = 0;
+    else return null;
+  }
+
+  const root = Math.sqrt(disc);
+  const y1 = (-qb - root) / (2 * qa);
+  const y2 = (-qb + root) / (2 * qa);
+  return { top: e.y + Math.min(y1, y2), bottom: e.y + Math.max(y1, y2) };
+}
+
+/* True if any part of the blade ellipse crosses the cave walls/floor/ceiling. */
+function bladeHitsCave(e) {
+  const ca = Math.cos(e.angle);
+  const sa = Math.sin(e.angle);
+  const a2 = e.rx * e.rx;
+  const b2 = e.ry * e.ry;
+  const extX = Math.sqrt(a2 * ca * ca + b2 * sa * sa);
+  const extY = Math.sqrt(a2 * sa * sa + b2 * ca * ca);
+
+  if (e.y - extY <= 0 || e.y + extY >= CONFIG.H) return true;
+
+  const s = CONFIG.WALL_STEP;
+  const xStart = e.x - extX;
+  const xEnd = e.x + extX;
+
+  /* World x of the ellipse's highest and lowest points. */
+  const extremeX = extY > 0 ? (sa * ca * (a2 + b2)) / extY : 0;
+
+  /* Check each drawn wall column the disc overlaps. The wall is constant per
+     column, so only the interval ends and the disc's extreme points matter. */
+  const first = Math.floor(xStart / s);
+  const last = Math.floor(xEnd / s);
+  for (let k = first; k <= last; k++) {
+    const left = Math.max(xStart, k * s);
+    const right = Math.min(xEnd, (k + 1) * s);
+    if (left > right) continue;
+
+    const wall = wallBoundsAt(k * s + s / 2);
+    let minTop = Infinity;
+    let maxBottom = -Infinity;
+
+    const xs = [left, right];
+    if (e.x - extremeX > left && e.x - extremeX < right) xs.push(e.x - extremeX);
+    if (e.x + extremeX > left && e.x + extremeX < right) xs.push(e.x + extremeX);
+
+    for (const x of xs) {
+      const span = ellipseVerticalSpan(e, x);
+      if (!span) continue;
+      if (span.top < minTop) minTop = span.top;
+      if (span.bottom > maxBottom) maxBottom = span.bottom;
+    }
+
+    if (minTop <= wall.top || maxBottom >= wall.bottom) return true;
+  }
+  return false;
+}
+
+/* Exact overlap test between a rotated ellipse and an axis-aligned rectangle. */
+function ellipseIntersectsRect(e, rx, ry, rw, rh) {
+  const ca = Math.cos(e.angle);
+  const sa = Math.sin(e.angle);
+
+  /* Map the rectangle into the ellipse's local space, then normalise so the
+     ellipse becomes a unit circle. */
+  const corners = [
+    [rx, ry],
+    [rx + rw, ry],
+    [rx + rw, ry + rh],
+    [rx, ry + rh],
+  ];
+  const poly = corners.map(function (corner) {
+    const dx = corner[0] - e.x;
+    const dy = corner[1] - e.y;
+    return {
+      x: (dx * ca + dy * sa) / e.rx,
+      y: (-dx * sa + dy * ca) / e.ry,
+    };
+  });
+
+  /* Circle centre inside the rectangle (ellipse swallows the obstacle). */
+  if (pointInPolygon(0, 0, poly)) return true;
+
+  /* A rectangle corner inside the ellipse. */
+  for (const p of poly) {
+    if (p.x * p.x + p.y * p.y <= 1) return true;
+  }
+
+  /* An ellipse edge crossing a rectangle edge. */
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    const ex = q.x - p.x;
+    const ey = q.y - p.y;
+    const len2 = ex * ex + ey * ey;
+    let t = len2 > 0 ? -(p.x * ex + p.y * ey) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = p.x + ex * t;
+    const cy = p.y + ey * t;
+    if (cx * cx + cy * cy <= 1) return true;
+  }
+
+  return false;
+}
+
+function pointInPolygon(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x;
+    const yi = poly[i].y;
+    const xj = poly[j].x;
+    const yj = poly[j].y;
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 function checkCollision() {
   const hitHalfW = CONFIG.HELI_HIT_W / 2;
   const hitHalfH = CONFIG.HELI_HIT_H / 2;
@@ -508,10 +668,27 @@ function checkCollision() {
     return;
   }
 
+  const blades = bladeEllipses();
+
+  /* The blades count as part of the helicopter, so touching the cave or an
+     obstacle with any of them ends the run. */
+  for (const blade of blades) {
+    if (bladeHitsCave(blade)) {
+      endGame();
+      return;
+    }
+  }
+
   for (const o of obstacles) {
     if (right > o.x && left < o.x + o.w && bottom > o.y && top < o.y + o.h) {
       endGame();
       return;
+    }
+    for (const blade of blades) {
+      if (ellipseIntersectsRect(blade, o.x, o.y, o.w, o.h)) {
+        endGame();
+        return;
+      }
     }
   }
 }
@@ -550,8 +727,14 @@ function drawBackground() {
 /* Quantize the tunnel edge to a blocky, pixel-art style. Boundaries are
    rounded outward so the visible wall never intrudes into the safe area. */
 function wallBoundsAt(x) {
-  const g = gapAt(x);
   const s = CONFIG.WALL_STEP;
+
+  /* drawWall() renders each column using the gap sampled at the column's
+     centre. Sampling the same point here keeps the hitbox flush with the
+     wall that is actually drawn; using the raw x could be up to one wall
+     step more permissive. */
+  const sampleX = Math.floor(x / s) * s + s / 2;
+  const g = gapAt(sampleX);
   return {
     top: Math.floor(g.top / s) * s,
     bottom: Math.ceil(g.bottom / s) * s,
