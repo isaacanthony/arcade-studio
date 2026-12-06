@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#071a12">
+  <title>Solitaire</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <main class="table" id="table" aria-label="Solitaire table">
+      <div class="board">
+        <div class="top-row">
+          <div class="pile foundation" data-drop="foundation" data-drop-index="0" aria-label="Foundation pile one">
+            <span class="slot"></span><span class="slot-glyph" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="1" aria-label="Foundation pile two">
+            <span class="slot"></span><span class="slot-glyph" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="2" aria-label="Foundation pile three">
+            <span class="slot"></span><span class="slot-glyph" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="3" aria-label="Foundation pile four">
+            <span class="slot"></span><span class="slot-glyph" aria-hidden="true">A</span>
+          </div>
+
+          <div class="pile waste" id="waste" aria-label="Waste pile">
+            <span class="slot"></span>
+          </div>
+
+          <div class="pile stock" id="stock" role="button" tabindex="0" aria-label="Stock pile">
+            <span class="slot"></span>
+          </div>
+        </div>
+
+        <div class="tableau" id="tableau">
+          <div class="pile tableau" data-drop="tableau" data-drop-index="0" aria-label="Tableau column one"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="1" aria-label="Tableau column two"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="2" aria-label="Tableau column three"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="3" aria-label="Tableau column four"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="4" aria-label="Tableau column five"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="5" aria-label="Tableau column six"><span class="slot"></span></div>
+          <div class="pile tableau" data-drop="tableau" data-drop-index="6" aria-label="Tableau column seven"><span class="slot"></span></div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-stats">
+        <div class="stat">
+          <span class="stat-label">Time</span>
+          <strong class="stat-value stat-time" id="timer">0:00</strong>
+        </div>
+        <div class="stat stat-moves">
+          <span class="stat-label">Moves</span>
+          <strong class="stat-value" id="moves">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <strong class="stat-value" id="best">—</strong>
+        </div>
+      </div>
+      <button class="new-game-btn" id="new-game" type="button">New Game</button>
+    </footer>
+  </div>
+
+  <div class="waterfall-layer" id="waterfall" aria-hidden="true"></div>
+  <p class="sr-only" id="status" aria-live="polite"></p>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow">Table cleared</p>
+      <h2 id="overlay-title">You Win</h2>
+      <div class="score-row">
+        <div class="score-item">
+          <span>Time</span>
+          <strong id="final-score">0:00</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+      <p class="record" id="record-message" hidden>Fastest time yet</p>
+      <button class="overlay-btn" id="overlay-new-game" type="button">New Game</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
