@@ -14,6 +14,9 @@ const FACE_TICK_MS = 80;
 
 const HIGH_SCORE_KEY = 'yahtzee-high-score';
 const GAMES_PLAYED_KEY = 'yahtzee-games-played';
+const SCORE_HISTORY_KEY = 'yahtzee-score-history';
+const SCORE_HISTORY_LIMIT = 200;
+const SCORE_BUCKET_SIZE = 10;
 
 const CATEGORIES = [
   { id: 'ones', label: 'Ones', section: 'upper' },
@@ -60,6 +63,7 @@ const state = {
   phase: 'ready',
   highScore: 0,
   gamesPlayed: 0,
+  scoreHistory: [],
   isRolling: false,
   rollTimer: null,
   faceTimer: null,
@@ -87,6 +91,8 @@ const overlayEyebrow = document.getElementById('overlay-eyebrow');
 const finalScoreEl = document.getElementById('final-score');
 const finalHighScoreEl = document.getElementById('final-high-score');
 const recordMessage = document.getElementById('record-message');
+const scoreChartGamesEl = document.getElementById('score-chart-games');
+const scoreChartPlotEl = document.getElementById('score-chart-plot');
 const playAgainBtn = document.getElementById('play-again');
 const liveRegion = document.getElementById('live-region');
 
@@ -97,6 +103,7 @@ const liveRegion = document.getElementById('live-region');
 function init() {
   state.highScore = readStoredInt(HIGH_SCORE_KEY);
   state.gamesPlayed = readStoredInt(GAMES_PLAYED_KEY);
+  state.scoreHistory = readStoredScores();
 
   rollBtn.addEventListener('click', rollDice);
   playAgainBtn.addEventListener('click', resetGame);
@@ -166,6 +173,12 @@ function endGame() {
   state.gamesPlayed += 1;
   saveStoredInt(GAMES_PLAYED_KEY, state.gamesPlayed);
 
+  state.scoreHistory.push(finalTotal);
+  if (state.scoreHistory.length > SCORE_HISTORY_LIMIT) {
+    state.scoreHistory = state.scoreHistory.slice(-SCORE_HISTORY_LIMIT);
+  }
+  saveStoredScores(state.scoreHistory);
+
   finalScoreEl.textContent = String(finalTotal);
   finalHighScoreEl.textContent = String(state.highScore);
   overlayEyebrow.textContent = firstGame ? 'First game complete' : 'Game complete';
@@ -184,6 +197,7 @@ function endGame() {
 
   updateUI();
   overlay.classList.remove('hidden');
+  renderScoreDistribution(finalTotal);
   appEl.inert = true;
   playAgainBtn.focus({ preventScroll: true });
   announce(`Game over. Final score ${finalTotal}. High score ${state.highScore}.`);
@@ -555,6 +569,87 @@ function updateControls() {
   rollsLeftEl.textContent = `${rollsLeft} roll${rollsLeft === 1 ? '' : 's'} left`;
 }
 
+function renderScoreDistribution(currentScore) {
+  const scores = state.scoreHistory;
+  const counts = new Map();
+
+  for (const score of scores) {
+    const bucket = Math.floor(score / SCORE_BUCKET_SIZE) * SCORE_BUCKET_SIZE;
+    counts.set(bucket, (counts.get(bucket) || 0) + 1);
+  }
+
+  const currentBucket = Math.floor(currentScore / SCORE_BUCKET_SIZE) * SCORE_BUCKET_SIZE;
+  const buckets = [...counts.keys()];
+  const lowest = Math.min(currentBucket, ...buckets);
+  const highest = Math.max(currentBucket, ...buckets);
+  const first = Math.max(0, lowest);
+  const last = highest;
+  const peak = Math.max(1, ...counts.values());
+  const total = Math.max(1, scores.length);
+
+  scoreChartGamesEl.textContent = `${scores.length} game${scores.length === 1 ? '' : 's'}`;
+  scoreChartPlotEl.innerHTML = '';
+
+  const summary = [];
+
+  for (let bucket = first; bucket <= last; bucket += SCORE_BUCKET_SIZE) {
+    const count = counts.get(bucket) || 0;
+    const isCurrent = bucket === currentBucket;
+    const rangeEnd = bucket + SCORE_BUCKET_SIZE - 1;
+    const percent = Math.round((count / total) * 100);
+
+    const column = document.createElement('div');
+    column.className = 'chart-col';
+    if (isCurrent) column.classList.add('current');
+
+    const barArea = document.createElement('div');
+    barArea.className = 'chart-bar-area';
+    barArea.title = `${bucket}–${rangeEnd}: ${count} game${count === 1 ? '' : 's'} (${percent}%)`;
+
+    if (count > 0) {
+      const bar = document.createElement('div');
+      bar.className = 'chart-bar';
+      bar.style.height = `${Math.max(4, (count / peak) * 100)}%`;
+
+      const label = document.createElement('span');
+      label.className = 'chart-bar-label';
+      label.textContent = `${percent}%`;
+      bar.appendChild(label);
+
+      barArea.appendChild(bar);
+      summary.push(`${bucket} to ${rangeEnd}: ${count} (${percent}%)`);
+    }
+
+    column.appendChild(barArea);
+
+    const tick = document.createElement('span');
+    tick.className = 'chart-tick';
+    tick.textContent = String(bucket);
+    column.appendChild(tick);
+
+    scoreChartPlotEl.appendChild(column);
+  }
+
+  const currentLabel = `This game: ${currentBucket} to ${currentBucket + SCORE_BUCKET_SIZE - 1}.`;
+  scoreChartPlotEl.setAttribute(
+    'aria-label',
+    summary.length
+      ? `Score distribution across ${scores.length} games. ${summary.join('. ')}. ${currentLabel}`
+      : `Score distribution. No games recorded yet. ${currentLabel}`
+  );
+
+  const currentColumn = scoreChartPlotEl.querySelector('.chart-col.current');
+  if (currentColumn && scoreChartPlotEl.scrollWidth > scoreChartPlotEl.clientWidth) {
+    const plotRect = scoreChartPlotEl.getBoundingClientRect();
+    const columnRect = currentColumn.getBoundingClientRect();
+    const centered = scoreChartPlotEl.scrollLeft
+      + (columnRect.left - plotRect.left)
+      - (plotRect.width - columnRect.width) / 2;
+    const maxScroll = scoreChartPlotEl.scrollWidth - scoreChartPlotEl.clientWidth;
+    scoreChartPlotEl.scrollLeft = Math.max(0, Math.min(centered, maxScroll));
+  }
+}
+
 function announce(message) {
   liveRegion.textContent = message;
 }
@@ -576,6 +671,30 @@ function readStoredInt(key) {
 function saveStoredInt(key, value) {
   try {
     window.localStorage.setItem(key, String(value));
+  } catch (error) {
+    /* Storage may be unavailable in private mode or file:// contexts. */
+  }
+}
+
+function readStoredScores() {
+  try {
+    const raw = window.localStorage.getItem(SCORE_HISTORY_KEY);
+    if (!raw) return [];
+
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed
+      .filter((value) => Number.isFinite(value) && value >= 0)
+      .map((value) => Math.floor(value));
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveStoredScores(scores) {
+  try {
+    window.localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(scores));
   } catch (error) {
     /* Storage may be unavailable in private mode or file:// contexts. */
   }
