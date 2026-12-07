@@ -12,6 +12,9 @@
   const DRAW_COUNT = 1;
   const PILE_COUNT = 7;
   const FOUNDATION_COUNT = 4;
+  const AUTO_MOVE_MS = 120;
+  const AUTO_MAX_NODES = 60000;
+  const AUTO_MAX_DEPTH = 200;
 
   const appEl = document.getElementById("app");
   const tableEl = document.getElementById("table");
@@ -29,6 +32,7 @@
   const finalBestEl = document.getElementById("final-best");
   const recordMessageEl = document.getElementById("record-message");
   const newGameBtn = document.getElementById("new-game");
+  const autocompleteBtn = document.getElementById("autocomplete");
   const overlayNewGameBtn = document.getElementById("overlay-new-game");
   const waterfallEl = document.getElementById("waterfall");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -38,6 +42,7 @@
   let drag = null;
   let waterfallTimeout = 0;
   let resizeTimeout = 0;
+  let autoTimer = 0;
   let lastDragEnd = -1000;
 
   /* ----------------------------------------------------------
@@ -53,6 +58,7 @@
       moves: 0,
       started: false,
       won: false,
+      autocompleting: false,
       startTime: 0,
       elapsed: 0,
       timerId: null,
@@ -265,6 +271,20 @@
     pileEl.querySelectorAll(".card, .stock-empty, .stock-count").forEach((el) => el.remove());
   }
 
+  function updateAutocompleteButton() {
+    const allFaceUp = state.tableau.every((pile) =>
+      pile.every((card) => card.faceUp),
+    );
+    const available =
+      !state.won &&
+      !state.autocompleting &&
+      state.stock.length === 0 &&
+      allFaceUp &&
+      state.foundations.some((pile) => pile.length < 13);
+
+    autocompleteBtn.hidden = !available;
+  }
+
   function render(options = {}) {
     renderStock();
     renderWaste();
@@ -274,6 +294,7 @@
     movesEl.textContent = String(state.moves);
     updateBestDisplay();
     timerEl.textContent = formatTime(state.elapsed);
+    updateAutocompleteButton();
   }
 
   function renderStock() {
@@ -352,15 +373,29 @@
     state.foundations.forEach((pile, index) => {
       const pileEl = foundationEls[index];
       clearCards(pileEl);
-      const top = pile[pile.length - 1];
 
+      // Paint the card beneath the top one too, so dragging the top card back
+      // into play reveals the previous card instead of the bare slot.
+      const under = pile[pile.length - 2];
+      if (under) {
+        const underEl = createCardEl(under, true);
+        underEl.classList.add("is-static");
+        underEl.style.pointerEvents = "none";
+        underEl.style.zIndex = "1";
+        underEl.dataset.pileType = "foundation";
+        underEl.dataset.pileIndex = String(index);
+        underEl.dataset.cardIndex = String(pile.length - 2);
+        pileEl.appendChild(underEl);
+      }
+
+      const top = pile[pile.length - 1];
       if (top) {
         const el = createCardEl(top, true);
-        el.classList.add("is-static");
-        el.style.pointerEvents = "none";
+        el.classList.add("is-draggable");
         el.style.zIndex = "2";
         el.dataset.pileType = "foundation";
         el.dataset.pileIndex = String(index);
+        el.dataset.cardIndex = String(pile.length - 1);
         pileEl.appendChild(el);
       }
     });
@@ -465,6 +500,10 @@
       window.clearTimeout(waterfallTimeout);
       waterfallTimeout = 0;
     }
+    if (autoTimer) {
+      window.clearTimeout(autoTimer);
+      autoTimer = 0;
+    }
 
     removeConfetti();
     waterfallEl.classList.remove("is-active");
@@ -479,7 +518,7 @@
   }
 
   function drawFromStock() {
-    if (state.won || !overlayEl.hidden) return;
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
 
     if (state.stock.length === 0) {
       if (state.waste.length === 0) return;
@@ -512,7 +551,7 @@
     if (!cards.length || !target) return false;
 
     if (target.type === "foundation") {
-      if (cards.length !== 1) return false;
+      if (source.type === "foundation" || cards.length !== 1) return false;
       const card = cards[0];
       const pile = state.foundations[target.index];
       if (!pile) return false;
@@ -534,9 +573,11 @@
     return false;
   }
 
-  function applyMove(source, target, cards) {
+  function applyMove(source, target, cards, options = {}) {
     if (source.type === "waste") {
       state.waste.pop();
+    } else if (source.type === "foundation") {
+      state.foundations[source.pileIndex].pop();
     } else {
       const pile = state.tableau[source.pileIndex];
       pile.splice(source.cardIndex);
@@ -548,20 +589,23 @@
 
     if (target.type === "foundation") {
       state.foundations[target.index].push(cards[0]);
-      setStatus(`Moved ${cardLabel(cards[0])} home.`);
+      if (!options.silent) setStatus(`Moved ${cardLabel(cards[0])} home.`);
     } else {
       state.tableau[target.index].push(...cards);
-      setStatus(
-        cards.length > 1
-          ? `Moved ${cards.length} cards to column ${target.index + 1}.`
-          : `Moved ${cardLabel(cards[0])} to column ${target.index + 1}.`,
-      );
+      if (!options.silent) {
+        setStatus(
+          cards.length > 1
+            ? `Moved ${cards.length} cards to column ${target.index + 1}.`
+            : `Moved ${cardLabel(cards[0])} to column ${target.index + 1}.`,
+        );
+      }
     }
 
     state.moves += 1;
     startTimer();
     render();
-    checkWin();
+
+    if (options.checkWin !== false) checkWin();
   }
 
   function checkWin() {
@@ -575,7 +619,7 @@
      ---------------------------------------------------------- */
 
   function onPointerDown(event) {
-    if (state.won || !overlayEl.hidden) return;
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
     if (!event.isPrimary) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
@@ -583,7 +627,9 @@
     if (!cardEl || !tableEl.contains(cardEl)) return;
 
     const pileType = cardEl.dataset.pileType;
-    if (pileType !== "tableau" && pileType !== "waste") return;
+    if (pileType !== "tableau" && pileType !== "waste" && pileType !== "foundation") {
+      return;
+    }
 
     let source;
     let cards;
@@ -593,6 +639,15 @@
       if (state.waste.length === 0) return;
       source = { type: "waste" };
       cards = [state.waste[state.waste.length - 1]];
+      originals = [cardEl];
+    } else if (pileType === "foundation") {
+      const pileIndex = Number(cardEl.dataset.pileIndex);
+      const cardIndex = Number(cardEl.dataset.cardIndex);
+      const pile = state.foundations[pileIndex];
+      if (!pile || !pile[cardIndex]) return;
+      if (cardIndex !== pile.length - 1) return;
+      source = { type: "foundation", pileIndex, cardIndex };
+      cards = [pile[cardIndex]];
       originals = [cardEl];
     } else {
       const pileIndex = Number(cardEl.dataset.pileIndex);
@@ -740,7 +795,7 @@
   }
 
   function onDoubleClick(event) {
-    if (state.won || !overlayEl.hidden) return;
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
     if (performance.now() - lastDragEnd < 300) return;
 
     const cardEl = event.target.closest(".card");
@@ -777,11 +832,338 @@
   }
 
   /* ----------------------------------------------------------
+     Autocomplete
+     ---------------------------------------------------------- */
+
+  function cloneSolverState(source) {
+    return {
+      stock: source.stock.slice(),
+      waste: source.waste.slice(),
+      foundations: source.foundations.map((pile) => pile.slice()),
+      tableau: source.tableau.map((pile) => pile.slice()),
+    };
+  }
+
+  function solverCanPlaceOnFoundation(card, pile) {
+    if (!pile.length) return card.rank === 1;
+    const top = pile[pile.length - 1];
+    return top.suit === card.suit && top.rank + 1 === card.rank;
+  }
+
+  function solverCanPlaceOnTableau(card, pile) {
+    if (!pile.length) return card.rank === 13;
+    const top = pile[pile.length - 1];
+    return top.faceUp && top.color !== card.color && top.rank - 1 === card.rank;
+  }
+
+  function solverHash(s) {
+    const foundations = s.foundations
+      .map((pile) => (pile.length ? `${pile[0].suit}${pile.length}` : "-"))
+      .join(",");
+    const tableau = s.tableau
+      .map((pile) => pile.map((card) => card.id).join("."))
+      .join("|");
+    const waste = s.waste.map((card) => card.id).join(".");
+    const stock = s.stock.map((card) => card.id).join(".");
+    return `${foundations}/${tableau}/${waste}/${stock}`;
+  }
+
+  function generateSolverMoves(s) {
+    const moves = [];
+
+    // Sending an exposed card home is always safe, so try those first.
+    const foundationSources = [];
+    if (s.waste.length) {
+      foundationSources.push({
+        source: { type: "waste" },
+        card: s.waste[s.waste.length - 1],
+      });
+    }
+    s.tableau.forEach((pile, pileIndex) => {
+      const card = pile[pile.length - 1];
+      if (!card || !card.faceUp) return;
+      foundationSources.push({
+        source: { type: "tableau", pileIndex, cardIndex: pile.length - 1 },
+        card,
+      });
+    });
+
+    foundationSources.forEach(({ source, card }) => {
+      for (let index = 0; index < FOUNDATION_COUNT; index += 1) {
+        if (solverCanPlaceOnFoundation(card, s.foundations[index])) {
+          moves.push({
+            kind: "move",
+            source,
+            target: { type: "foundation", index },
+            cards: [card],
+          });
+          break;
+        }
+      }
+    });
+
+    // Tableau rearrangements expose the card above the moved stack.
+    s.tableau.forEach((pile, pileIndex) => {
+      for (let cardIndex = 0; cardIndex < pile.length; cardIndex += 1) {
+        if (!pile[cardIndex].faceUp) continue;
+        const cards = pile.slice(cardIndex);
+        if (cards.some((card) => !card.faceUp)) continue;
+
+        s.tableau.forEach((targetPile, targetIndex) => {
+          if (targetIndex === pileIndex) return;
+          if (!solverCanPlaceOnTableau(cards[0], targetPile)) return;
+          moves.push({
+            kind: "move",
+            source: { type: "tableau", pileIndex, cardIndex },
+            target: { type: "tableau", index: targetIndex },
+            cards,
+          });
+        });
+      }
+    });
+
+    if (s.waste.length) {
+      const card = s.waste[s.waste.length - 1];
+      s.tableau.forEach((pile, targetIndex) => {
+        if (!solverCanPlaceOnTableau(card, pile)) return;
+        moves.push({
+          kind: "move",
+          source: { type: "waste" },
+          target: { type: "tableau", index: targetIndex },
+          cards: [card],
+        });
+      });
+    }
+
+    // Pulling a foundation card back into play is occasionally the only way to
+    // unblock a column, so try it only after the more obvious moves.
+    s.foundations.forEach((pile, pileIndex) => {
+      const card = pile[pile.length - 1];
+      if (!card) return;
+      s.tableau.forEach((targetPile, targetIndex) => {
+        if (!solverCanPlaceOnTableau(card, targetPile)) return;
+        moves.push({
+          kind: "move",
+          source: { type: "foundation", pileIndex },
+          target: { type: "tableau", index: targetIndex },
+          cards: [card],
+        });
+      });
+    });
+
+    if (s.stock.length) {
+      moves.push({ kind: "draw" });
+    } else if (s.waste.length) {
+      moves.push({ kind: "recycle" });
+    }
+
+    return moves;
+  }
+
+  function applySolverMove(s, move) {
+    if (move.kind === "draw") {
+      if (s.stock.length) s.waste.push(s.stock.pop());
+      return;
+    }
+
+    if (move.kind === "recycle") {
+      s.stock = s.waste.slice().reverse();
+      s.waste = [];
+      return;
+    }
+
+    const { source, target, cards } = move;
+    if (source.type === "waste") {
+      s.waste.pop();
+    } else if (source.type === "foundation") {
+      s.foundations[source.pileIndex].pop();
+    } else {
+      s.tableau[source.pileIndex].splice(source.cardIndex);
+    }
+
+    if (target.type === "foundation") {
+      s.foundations[target.index].push(cards[0]);
+    } else {
+      s.tableau[target.index].push(...cards);
+    }
+  }
+
+  function solveEndgame() {
+    const root = cloneSolverState(state);
+    const seen = new Set();
+    const path = [];
+    let nodes = 0;
+
+    function isComplete(s) {
+      return s.foundations.every((pile) => pile.length === 13);
+    }
+
+    function search(s) {
+      nodes += 1;
+      if (nodes > AUTO_MAX_NODES || path.length > AUTO_MAX_DEPTH) return false;
+      if (isComplete(s)) return true;
+
+      const hash = solverHash(s);
+      if (seen.has(hash)) return false;
+      seen.add(hash);
+
+      const moves = generateSolverMoves(s);
+      for (const move of moves) {
+        const next = cloneSolverState(s);
+        applySolverMove(next, move);
+        path.push(move);
+        if (search(next)) return true;
+        path.pop();
+      }
+      return false;
+    }
+
+    return search(root) ? path.slice() : null;
+  }
+
+  function cardElementFor(card) {
+    return tableEl.querySelector(`.card[data-id="${card.id}"]`);
+  }
+
+  function animateAutoMove(card, sourceRect) {
+    if (reduceMotion.matches || !sourceRect) return;
+
+    const el = cardElementFor(card);
+    if (!el) return;
+
+    const destRect = el.getBoundingClientRect();
+    if (!destRect.width || !destRect.height) return;
+
+    const dx = sourceRect.left - destRect.left;
+    const dy = sourceRect.top - destRect.top;
+    const scaleX = sourceRect.width / destRect.width;
+    const scaleY = sourceRect.height / destRect.height;
+
+    el.style.transformOrigin = "top left";
+    const animation = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})` },
+        { transform: "translate(0, 0) scale(1, 1)" },
+      ],
+      { duration: AUTO_MOVE_MS, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
+    );
+    animation.onfinish = () => {
+      el.style.transformOrigin = "";
+    };
+  }
+
+  function performAutoMove(move, done) {
+    if (state.won) {
+      done();
+      return;
+    }
+
+    if (move.kind === "draw") {
+      const card = state.stock.pop();
+      if (!card) {
+        done();
+        return;
+      }
+      card.faceUp = true;
+      state.waste.push(card);
+      state.moves += 1;
+      startTimer();
+      render();
+      autoTimer = window.setTimeout(done, reduceMotion.matches ? 20 : 70);
+      return;
+    }
+
+    if (move.kind === "recycle") {
+      state.stock = state.waste
+        .slice()
+        .reverse()
+        .map((card) => {
+          card.faceUp = false;
+          return card;
+        });
+      state.waste = [];
+      state.moves += 1;
+      startTimer();
+      render();
+      autoTimer = window.setTimeout(done, reduceMotion.matches ? 20 : 90);
+      return;
+    }
+
+    const { source, target, cards } = move;
+    const sourceRects = cards.map((card) => {
+      const el = cardElementFor(card);
+      return el ? el.getBoundingClientRect() : null;
+    });
+
+    applyMove(source, target, cards, { checkWin: false, silent: true });
+    cards.forEach((card, index) => {
+      animateAutoMove(card, sourceRects[index]);
+    });
+
+    autoTimer = window.setTimeout(
+      done,
+      reduceMotion.matches ? 20 : AUTO_MOVE_MS + 20,
+    );
+  }
+
+  function startAutocomplete() {
+    if (state.won || state.autocompleting) return;
+
+    cleanupDrag();
+    state.autocompleting = true;
+    updateAutocompleteButton();
+    setStatus("Finding the quickest way home…");
+
+    let solution = null;
+    try {
+      solution = solveEndgame();
+    } catch (error) {
+      solution = null;
+    }
+
+    if (!solution || solution.length === 0) {
+      state.autocompleting = false;
+      autocompleteBtn.hidden = true;
+      setStatus("No automatic moves are available.");
+      return;
+    }
+
+    setStatus("Autocompleting the table.");
+    let index = 0;
+
+    const step = () => {
+      if (!state.autocompleting || state.won) return;
+
+      if (index >= solution.length) {
+        state.autocompleting = false;
+        updateAutocompleteButton();
+        checkWin();
+        return;
+      }
+
+      const move = solution[index];
+      index += 1;
+      performAutoMove(move, () => {
+        if (!state.autocompleting || state.won) return;
+        autoTimer = window.setTimeout(step, 10);
+      });
+    };
+
+    step();
+  }
+
+  /* ----------------------------------------------------------
      Win state, waterfall & confetti
      ---------------------------------------------------------- */
 
   function finishGame() {
     state.won = true;
+    state.autocompleting = false;
+    autocompleteBtn.hidden = true;
+    if (autoTimer) {
+      window.clearTimeout(autoTimer);
+      autoTimer = 0;
+    }
     stopTimer();
 
     const score = state.elapsed;
@@ -930,6 +1312,7 @@
   });
 
   newGameBtn.addEventListener("click", newGame);
+  autocompleteBtn.addEventListener("click", startAutocomplete);
   overlayNewGameBtn.addEventListener("click", newGame);
 
   window.addEventListener("resize", () => {

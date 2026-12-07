@@ -226,6 +226,12 @@ button {
   gap: clamp(0.9rem, 3.2vw, 2.2rem);
 }
 
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.45rem, 1.8vw, 0.8rem);
+}
+
 .stat {
   display: flex;
   flex-direction: column;
@@ -282,7 +288,41 @@ button {
   transform: translateY(0) scale(0.98);
 }
 
+.autocomplete-btn {
+  border: 1px solid rgba(232, 199, 122, 0.55);
+  border-radius: 10px;
+  padding: 0.58rem 1.05rem;
+  color: var(--gold-bright);
+  background: rgba(4, 18, 13, 0.66);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-size: clamp(0.68rem, 2vmin, 0.8rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.autocomplete-btn[hidden] {
+  display: none;
+}
+
+.autocomplete-btn:hover {
+  background: rgba(232, 199, 122, 0.14);
+  transform: translateY(-1px);
+  box-shadow:
+    0 9px 22px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.autocomplete-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
 .new-game-btn:focus-visible,
+.autocomplete-btn:focus-visible,
 .overlay-btn:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 3px;
@@ -813,8 +853,9 @@ body.dragging * {
     gap: 0.7rem;
   }
 
-  .new-game-btn {
-    padding: 0.55rem 0.8rem;
+  .new-game-btn,
+  .autocomplete-btn {
+    padding: 0.55rem 0.7rem;
   }
 }
 
@@ -832,6 +873,7 @@ body.dragging * {
   }
 
   .new-game-btn,
+  .autocomplete-btn,
   .overlay-btn {
     transition: none;
   }
