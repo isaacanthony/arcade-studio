@@ -59,7 +59,7 @@
     <div id="win-overlay" class="overlay hidden">
       <div class="panel">
         <p class="eyebrow">All Bricks Cleared</p>
-        <h2 class="title title--win">BREAK OUT!</h2>
+        <h2 class="title title--win">BREAKOUT!</h2>
         <div class="result-grid">
           <div class="result">
             <span class="result-label">Time</span>
@@ -89,6 +89,20 @@
             <span id="over-best" class="result-value">--:--.--</span>
           </div>
         </div>
+
+        <figure class="score-chart">
+          <figcaption class="score-chart-head">
+            <span>Score distribution</span>
+            <span class="score-chart-games" id="score-chart-games">0 games</span>
+          </figcaption>
+          <div
+            class="score-chart-plot"
+            id="score-chart-plot"
+            role="img"
+            aria-label="Score distribution"
+          ></div>
+        </figure>
+
         <button id="over-again" class="btn btn--primary" type="button">Try Again</button>
         <p class="hint">Only a full clear sets a best time.</p>
       </div>

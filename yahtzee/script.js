@@ -16,7 +16,7 @@ const HIGH_SCORE_KEY = 'yahtzee-high-score';
 const GAMES_PLAYED_KEY = 'yahtzee-games-played';
 const SCORE_HISTORY_KEY = 'yahtzee-score-history';
 const SCORE_HISTORY_LIMIT = 200;
-const SCORE_BUCKET_SIZE = 10;
+const SCORE_CHART_MAX_BUCKETS = 8;
 
 const CATEGORIES = [
   { id: 'ones', label: 'Ones', section: 'upper' },
@@ -90,7 +90,6 @@ const overlay = document.getElementById('overlay');
 const overlayEyebrow = document.getElementById('overlay-eyebrow');
 const finalScoreEl = document.getElementById('final-score');
 const finalHighScoreEl = document.getElementById('final-high-score');
-const recordMessage = document.getElementById('record-message');
 const scoreChartGamesEl = document.getElementById('score-chart-games');
 const scoreChartPlotEl = document.getElementById('score-chart-plot');
 const playAgainBtn = document.getElementById('play-again');
@@ -133,8 +132,6 @@ function resetGame() {
   overlay.classList.add('hidden');
   appEl.inert = false;
   overlayEyebrow.textContent = 'Game complete';
-  recordMessage.hidden = true;
-  recordMessage.textContent = '';
 
   clearConfetti();
   updateUI();
@@ -181,18 +178,14 @@ function endGame() {
 
   finalScoreEl.textContent = String(finalTotal);
   finalHighScoreEl.textContent = String(state.highScore);
-  overlayEyebrow.textContent = firstGame ? 'First game complete' : 'Game complete';
 
   if (firstGame) {
-    recordMessage.hidden = false;
-    recordMessage.textContent = beatHigh ? 'High score set!' : 'Welcome to the table.';
+    overlayEyebrow.textContent = 'First game complete';
   } else if (beatHigh) {
-    recordMessage.hidden = false;
-    recordMessage.textContent = 'New high score!';
+    overlayEyebrow.textContent = 'High score set';
     launchConfetti();
   } else {
-    recordMessage.hidden = true;
-    recordMessage.textContent = '';
+    overlayEyebrow.textContent = 'Game complete';
   }
 
   updateUI();
@@ -569,21 +562,48 @@ function updateControls() {
   rollsLeftEl.textContent = `${rollsLeft} roll${rollsLeft === 1 ? '' : 's'} left`;
 }
 
+function bucketCountFor(min, max, step) {
+  return Math.floor(max / step) - Math.floor(min / step) + 1;
+}
+
+function chooseScoreBucketSize(min, max) {
+  const span = Math.max(1, max - min);
+  const target = span / Math.max(1, SCORE_CHART_MAX_BUCKETS - 1);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const candidates = [1, 2, 5, 10]
+    .map((multiple) => Math.max(1, multiple * magnitude))
+    .filter((step, index, list) => list.indexOf(step) === index)
+    .sort((a, b) => a - b);
+
+  for (const step of candidates) {
+    if (step >= target && bucketCountFor(min, max, step) <= SCORE_CHART_MAX_BUCKETS) {
+      return step;
+    }
+  }
+
+  // Fall back to widening the largest candidate until the range fits.
+  let step = candidates[candidates.length - 1];
+  while (bucketCountFor(min, max, step) > SCORE_CHART_MAX_BUCKETS) {
+    step *= 2;
+  }
+  return step;
+}
+
 function renderScoreDistribution(currentScore) {
   const scores = state.scoreHistory;
+  const lowest = Math.min(currentScore, ...scores);
+  const highest = Math.max(currentScore, ...scores);
+  const bucketSize = chooseScoreBucketSize(lowest, highest);
   const counts = new Map();
 
   for (const score of scores) {
-    const bucket = Math.floor(score / SCORE_BUCKET_SIZE) * SCORE_BUCKET_SIZE;
+    const bucket = Math.floor(score / bucketSize) * bucketSize;
     counts.set(bucket, (counts.get(bucket) || 0) + 1);
   }
 
-  const currentBucket = Math.floor(currentScore / SCORE_BUCKET_SIZE) * SCORE_BUCKET_SIZE;
-  const buckets = [...counts.keys()];
-  const lowest = Math.min(currentBucket, ...buckets);
-  const highest = Math.max(currentBucket, ...buckets);
-  const first = Math.max(0, lowest);
-  const last = highest;
+  const currentBucket = Math.floor(currentScore / bucketSize) * bucketSize;
+  const first = Math.max(0, Math.floor(lowest / bucketSize) * bucketSize);
+  const last = Math.floor(highest / bucketSize) * bucketSize;
   const peak = Math.max(1, ...counts.values());
   const total = Math.max(1, scores.length);
 
@@ -592,10 +612,10 @@ function renderScoreDistribution(currentScore) {
 
   const summary = [];
 
-  for (let bucket = first; bucket <= last; bucket += SCORE_BUCKET_SIZE) {
+  for (let bucket = first; bucket <= last; bucket += bucketSize) {
     const count = counts.get(bucket) || 0;
     const isCurrent = bucket === currentBucket;
-    const rangeEnd = bucket + SCORE_BUCKET_SIZE - 1;
+    const rangeEnd = bucket + bucketSize - 1;
     const percent = Math.round((count / total) * 100);
 
     const column = document.createElement('div');
@@ -630,24 +650,13 @@ function renderScoreDistribution(currentScore) {
     scoreChartPlotEl.appendChild(column);
   }
 
-  const currentLabel = `This game: ${currentBucket} to ${currentBucket + SCORE_BUCKET_SIZE - 1}.`;
+  const currentLabel = `This game: ${currentBucket} to ${currentBucket + bucketSize - 1}.`;
   scoreChartPlotEl.setAttribute(
     'aria-label',
     summary.length
-      ? `Score distribution across ${scores.length} games. ${summary.join('. ')}. ${currentLabel}`
+      ? `Score distribution across ${scores.length} game${scores.length === 1 ? '' : 's'}. ${summary.join('. ')}. ${currentLabel}`
       : `Score distribution. No games recorded yet. ${currentLabel}`
   );
-
-  const currentColumn = scoreChartPlotEl.querySelector('.chart-col.current');
-  if (currentColumn && scoreChartPlotEl.scrollWidth > scoreChartPlotEl.clientWidth) {
-    const plotRect = scoreChartPlotEl.getBoundingClientRect();
-    const columnRect = currentColumn.getBoundingClientRect();
-    const centered = scoreChartPlotEl.scrollLeft
-      + (columnRect.left - plotRect.left)
-      - (plotRect.width - columnRect.width) / 2;
-    const maxScroll = scoreChartPlotEl.scrollWidth - scoreChartPlotEl.clientWidth;
-    scoreChartPlotEl.scrollLeft = Math.max(0, Math.min(centered, maxScroll));
-  }
 }
 
 function announce(message) {

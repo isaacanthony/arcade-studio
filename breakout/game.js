@@ -8,6 +8,10 @@
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.1;
 const STORAGE_KEY = 'breakout-best-time';
+const HISTORY_KEY = 'breakout-clear-history';
+const HISTORY_LIMIT = 200;
+const CHART_MAX_BUCKETS = 8;
+const MIN_BUCKET_MS = 1000;
 const PREFERS_REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 const STATE = Object.freeze({
@@ -24,16 +28,6 @@ const ROWS = 6;
 const START_LIVES = 3;
 const MAX_PLAY_WIDTH = 680;
 const MAX_SPEED_MULTIPLIER = 1.6;
-
-const BALL_MASK = [
-  [0, 0, 1, 1, 1, 0, 0],
-  [0, 1, 1, 1, 1, 1, 0],
-  [1, 1, 1, 1, 1, 1, 1],
-  [1, 1, 1, 1, 1, 1, 1],
-  [1, 1, 1, 1, 1, 1, 1],
-  [0, 1, 1, 1, 1, 1, 0],
-  [0, 0, 1, 1, 1, 0, 0]
-];
 
 const BRICK_COLORS = [
   { base: '#ff3d9e', light: '#ff9bd0', dark: '#8f0b50' },
@@ -84,6 +78,8 @@ const winBestEl = document.getElementById('win-best');
 const winBadgeEl = document.getElementById('win-badge');
 const overTimeEl = document.getElementById('over-time');
 const overBestEl = document.getElementById('over-best');
+const scoreChartGamesEl = document.getElementById('score-chart-games');
+const scoreChartPlotEl = document.getElementById('score-chart-plot');
 
 const startBtn = document.getElementById('start-btn');
 const resumeBtn = document.getElementById('resume-btn');
@@ -99,6 +95,7 @@ let timerRunning = false;
 let elapsedMs = 0;
 let bestTimeMs = null;
 let hasBest = false;
+let scoreHistory = [];
 let lives = START_LIVES;
 let speedMultiplier = 1;
 
@@ -110,6 +107,8 @@ let particles = [];
 let activePointerId = null;
 let pointerDownX = 0;
 let pointerDownY = 0;
+let pointerAnchorX = 0;
+let paddleAnchorX = 0;
 let pointerMoved = false;
 let serveAllowed = false;
 let pausedFrom = null;
@@ -140,9 +139,8 @@ const layout = {
   paddleY: 0,
   paddleW: 0,
   paddleH: 0,
-  ballCell: 2,
   ballRadius: 7,
-  baseSpeed: 320,
+  baseSpeed: 380,
   bgGradient: null
 };
 
@@ -220,6 +218,37 @@ function saveBest() {
   }
 }
 
+function loadScoreHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((value) => Number.isFinite(value) && value > 0)
+      .map((value) => Math.round(value))
+      .slice(-HISTORY_LIMIT);
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveScoreHistory() {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(scoreHistory));
+  } catch (error) {
+    /* Storage can be unavailable; the game still works for this session. */
+  }
+}
+
+function recordScore(score) {
+  scoreHistory.push(Math.max(1, Math.round(score)));
+  if (scoreHistory.length > HISTORY_LIMIT) {
+    scoreHistory = scoreHistory.slice(-HISTORY_LIMIT);
+  }
+  saveScoreHistory();
+}
+
 /* ------------------------------------------------------------
    Layout / resize
    ------------------------------------------------------------ */
@@ -253,13 +282,14 @@ function resize() {
   const brickW = (playW - sidePad * 2 - seam * (COLS - 1)) / COLS;
   const brickTop = fieldTop + Math.max(28, height * 0.075);
 
-  const paddleY = height - Math.max(52, height * 0.1);
+  // Sit the paddle a little higher up the screen to leave more reaction room.
+  const paddleY = height - Math.max(52, height * 0.1) - height * 0.1;
   const paddleW = clamp(playW * 0.22, 72, 132);
   const paddleH = clamp(playW * 0.024, 10, 14);
 
   const ballCell = clamp(Math.round(playW / 260), 2, 3);
   const ballRadius = ballCell * 3.5;
-  const baseSpeed = clamp(playW * 0.8, 300, 470);
+  const baseSpeed = clamp(playW * 0.8, 300, 470) * 1.188;
 
   const maxFieldBottom = paddleY - Math.max(110, height * 0.18);
   const availableH = Math.max(80, maxFieldBottom - brickTop);
@@ -283,7 +313,6 @@ function resize() {
   layout.paddleY = paddleY;
   layout.paddleW = paddleW;
   layout.paddleH = paddleH;
-  layout.ballCell = ballCell;
   layout.ballRadius = ballRadius;
   layout.baseSpeed = baseSpeed;
 
@@ -520,16 +549,24 @@ function startRun() {
 }
 
 /* ------------------------------------------------------------
-   Input — direct paddle follow from anywhere on screen
+   Input — drag the paddle relative to the pointer's movement
    ------------------------------------------------------------ */
 
-function movePaddleToClientX(clientX) {
-  const rect = canvas.getBoundingClientRect();
-  const x = clientX - rect.left;
+function dragPaddleToClientX(clientX) {
   const half = paddle.w / 2;
   const minX = layout.playX + half + 1;
   const maxX = layout.playX + layout.playW - half - 1;
-  paddle.x = clamp(x, minX, maxX);
+
+  const target = paddleAnchorX + (clientX - pointerAnchorX);
+  const clampedX = clamp(target, minX, maxX);
+
+  if (clampedX !== target) {
+    // Re-anchor at the edge so reversing direction responds immediately.
+    paddleAnchorX = clampedX;
+    pointerAnchorX = clientX;
+  }
+
+  paddle.x = clampedX;
   paddle.y = layout.paddleY;
 
   if (gameState === STATE.SERVE) {
@@ -545,13 +582,13 @@ function onPointerDown(event) {
   activePointerId = event.pointerId;
   pointerDownX = event.clientX;
   pointerDownY = event.clientY;
+  pointerAnchorX = event.clientX;
+  paddleAnchorX = paddle.x;
   pointerMoved = false;
 
   if (gameState === STATE.SERVE) {
     serveAllowed = true;
   }
-
-  movePaddleToClientX(event.clientX);
 
   if (canvas.setPointerCapture) {
     try {
@@ -574,7 +611,7 @@ function onPointerMove(event) {
     pointerMoved = true;
   }
 
-  movePaddleToClientX(event.clientX);
+  dragPaddleToClientX(event.clientX);
   event.preventDefault();
 }
 
@@ -956,6 +993,117 @@ function update(dt) {
    Win / loss / confetti
    ------------------------------------------------------------ */
 
+function bucketCountFor(min, max, step) {
+  return Math.floor(max / step) - Math.floor(min / step) + 1;
+}
+
+function formatChartTime(ms) {
+  const total = Math.max(0, Math.floor(ms));
+  const minutes = Math.floor(total / 60000);
+  const seconds = Math.floor((total % 60000) / 1000);
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function chooseBucketSize(min, max) {
+  const span = Math.max(MIN_BUCKET_MS, max - min);
+  const target = span / Math.max(1, CHART_MAX_BUCKETS - 1);
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const candidates = [1, 2, 5, 10]
+    .map((multiple) => Math.max(MIN_BUCKET_MS, multiple * magnitude))
+    .filter((step, index, list) => list.indexOf(step) === index)
+    .sort((a, b) => a - b);
+
+  for (const step of candidates) {
+    if (step >= target && bucketCountFor(min, max, step) <= CHART_MAX_BUCKETS) {
+      return step;
+    }
+  }
+
+  // Fall back to widening the largest candidate until the range fits.
+  let step = candidates[candidates.length - 1];
+  while (bucketCountFor(min, max, step) > CHART_MAX_BUCKETS) {
+    step *= 2;
+  }
+  return step;
+}
+
+function renderScoreDistribution(currentScore) {
+  const scores = scoreHistory;
+  scoreChartGamesEl.textContent =
+    `${scores.length} clear${scores.length === 1 ? '' : 's'}`;
+  scoreChartPlotEl.innerHTML = '';
+
+  if (!scores.length) {
+    scoreChartPlotEl.setAttribute(
+      'aria-label',
+      'Score distribution. No successful clears recorded yet.'
+    );
+    return;
+  }
+
+  const lowest = Math.min(...scores);
+  const highest = Math.max(...scores);
+  const step = chooseBucketSize(lowest, highest);
+  const first = Math.floor(lowest / step) * step;
+  const last = Math.floor(highest / step) * step;
+  const currentBucket = Number.isFinite(currentScore)
+    ? Math.floor(currentScore / step) * step
+    : null;
+
+  const counts = new Map();
+  for (const score of scores) {
+    const bucket = Math.floor(score / step) * step;
+    counts.set(bucket, (counts.get(bucket) || 0) + 1);
+  }
+
+  const peak = Math.max(1, ...counts.values());
+  const total = scores.length;
+  const summary = [];
+
+  for (let bucket = first; bucket <= last; bucket += step) {
+    const count = counts.get(bucket) || 0;
+    const percent = Math.round((count / total) * 100);
+
+    const column = document.createElement('div');
+    column.className = 'chart-col';
+    if (bucket === currentBucket) column.classList.add('current');
+
+    const barArea = document.createElement('div');
+    barArea.className = 'chart-bar-area';
+    barArea.title = `${formatChartTime(bucket)}–${formatChartTime(bucket + step)}: ${count} clear${count === 1 ? '' : 's'} (${percent}%)`;
+
+    if (count > 0) {
+      const bar = document.createElement('div');
+      bar.className = 'chart-bar';
+      bar.style.height = `${Math.max(4, (count / peak) * 100)}%`;
+
+      const label = document.createElement('span');
+      label.className = 'chart-bar-label';
+      label.textContent = `${percent}%`;
+      bar.appendChild(label);
+
+      barArea.appendChild(bar);
+      summary.push(
+        `${formatChartTime(bucket)} to ${formatChartTime(bucket + step)}: ${count} (${percent}%)`
+      );
+    }
+
+    column.appendChild(barArea);
+
+    const tick = document.createElement('span');
+    tick.className = 'chart-tick';
+    tick.textContent = formatChartTime(bucket);
+    column.appendChild(tick);
+
+    scoreChartPlotEl.appendChild(column);
+  }
+
+  scoreChartPlotEl.setAttribute(
+    'aria-label',
+    `Score distribution across ${scores.length} successful clear${scores.length === 1 ? '' : 's'}. ${summary.join('. ')}.`
+  );
+}
+
 function winGame() {
   if (gameState !== STATE.PLAYING) return;
 
@@ -979,6 +1127,8 @@ function winGame() {
     hasBest = true;
     saveBest();
   }
+
+  recordScore(elapsedMs);
 
   winTimeEl.textContent = formatTime(elapsedMs);
   winBestEl.textContent =
@@ -1005,7 +1155,7 @@ function winGame() {
 }
 
 function gameOver() {
-  if (gameState === STATE.WON) return;
+  if (gameState === STATE.WON || gameState === STATE.GAME_OVER) return;
 
   gameState = STATE.GAME_OVER;
   timerRunning = false;
@@ -1017,7 +1167,10 @@ function gameOver() {
     currentBall.vy = 0;
   }
 
-  overTimeEl.textContent = '--:--.--';
+  const score = Math.max(1, Math.round(elapsedMs));
+  renderScoreDistribution();
+
+  overTimeEl.textContent = formatTime(score);
   overBestEl.textContent =
     bestTimeMs === null ? '--:--.--' : formatTime(bestTimeMs);
 
@@ -1217,24 +1370,33 @@ function drawPaddle() {
 }
 
 function drawBall(targetBall) {
-  const cell = layout.ballCell;
-  const size = cell * 7;
-  const originX = Math.round(targetBall.x - size / 2);
-  const originY = Math.round(targetBall.y - size / 2);
+  const radius = targetBall.r || layout.ballRadius;
 
   ctx.save();
   ctx.shadowColor = 'rgba(155, 250, 255, 0.85)';
-  ctx.shadowBlur = 9;
+  ctx.shadowBlur = 10;
 
-  for (let row = 0; row < 7; row += 1) {
-    for (let col = 0; col < 7; col += 1) {
-      if (!BALL_MASK[row][col]) continue;
-      const isHighlight =
-        (row === 1 && col === 2) || (row === 1 && col === 3);
-      ctx.fillStyle = isHighlight ? '#ffffff' : '#d9feff';
-      ctx.fillRect(originX + col * cell, originY + row * cell, cell, cell);
-    }
-  }
+  const gradient = ctx.createRadialGradient(
+    targetBall.x - radius * 0.35,
+    targetBall.y - radius * 0.4,
+    radius * 0.15,
+    targetBall.x,
+    targetBall.y,
+    radius
+  );
+  gradient.addColorStop(0, '#ffffff');
+  gradient.addColorStop(0.4, '#e9feff');
+  gradient.addColorStop(1, '#8ef1ff');
+
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(targetBall.x, targetBall.y, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = Math.max(1, radius * 0.1);
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -1354,6 +1516,11 @@ document.addEventListener('gesturestart', (event) => event.preventDefault());
 
 function init() {
   loadBest();
+  scoreHistory = loadScoreHistory();
+  if (!scoreHistory.length && bestTimeMs !== null) {
+    // Preserve the known best result as the first point in the distribution.
+    scoreHistory = [Math.round(bestTimeMs)];
+  }
   resize();
   buildBricks();
   updateLives();

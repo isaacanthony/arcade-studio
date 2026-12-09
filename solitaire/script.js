@@ -9,6 +9,10 @@
   ];
   const RANK_LABELS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
   const BEST_KEY = "solitaire.best-time";
+  const HISTORY_KEY = "solitaire.score-history";
+  const HISTORY_LIMIT = 200;
+  const CHART_MAX_BUCKETS = 8;
+  const MIN_BUCKET_MS = 1000;
   const DRAW_COUNT = 1;
   const PILE_COUNT = 7;
   const FOUNDATION_COUNT = 4;
@@ -31,6 +35,8 @@
   const finalScoreEl = document.getElementById("final-score");
   const finalBestEl = document.getElementById("final-best");
   const recordMessageEl = document.getElementById("record-message");
+  const scoreChartGamesEl = document.getElementById("score-chart-games");
+  const scoreChartPlotEl = document.getElementById("score-chart-plot");
   const newGameBtn = document.getElementById("new-game");
   const autocompleteBtn = document.getElementById("autocomplete");
   const overlayNewGameBtn = document.getElementById("overlay-new-game");
@@ -39,6 +45,11 @@
 
   let state = createEmptyState();
   let bestTime = loadBestTime();
+  let scoreHistory = loadScoreHistory();
+  if (!scoreHistory.length && bestTime !== null) {
+    // Preserve the known best result as the first point in the distribution.
+    scoreHistory = [Math.round(bestTime)];
+  }
   let drag = null;
   let waterfallTimeout = 0;
   let resizeTimeout = 0;
@@ -116,6 +127,37 @@
     } catch (error) {
       // Storage can be unavailable; the game still works for this session.
     }
+  }
+
+  function loadScoreHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((value) => Number.isFinite(value) && value > 0)
+        .map((value) => Math.round(value))
+        .slice(-HISTORY_LIMIT);
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveScoreHistory() {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(scoreHistory));
+    } catch (error) {
+      // Storage can be unavailable; the game still works for this session.
+    }
+  }
+
+  function recordScore(score) {
+    scoreHistory.push(Math.round(score));
+    if (scoreHistory.length > HISTORY_LIMIT) {
+      scoreHistory = scoreHistory.slice(-HISTORY_LIMIT);
+    }
+    saveScoreHistory();
   }
 
   function setStatus(message) {
@@ -279,6 +321,7 @@
       !state.won &&
       !state.autocompleting &&
       state.stock.length === 0 &&
+      state.waste.length === 0 &&
       allFaceUp &&
       state.foundations.some((pile) => pile.length < 13);
 
@@ -508,6 +551,7 @@
     removeConfetti();
     waterfallEl.classList.remove("is-active");
     waterfallEl.innerHTML = "";
+    appEl.classList.remove("is-waterfalling");
     overlayEl.hidden = true;
     appEl.inert = false;
     recordMessageEl.hidden = true;
@@ -1156,6 +1200,107 @@
      Win state, waterfall & confetti
      ---------------------------------------------------------- */
 
+  function bucketCountFor(min, max, step) {
+    return Math.floor(max / step) - Math.floor(min / step) + 1;
+  }
+
+  function chooseBucketSize(min, max) {
+    const span = Math.max(MIN_BUCKET_MS, max - min);
+    const target = span / Math.max(1, CHART_MAX_BUCKETS - 1);
+    const magnitude = 10 ** Math.floor(Math.log10(target));
+    const candidates = [1, 2, 5, 10]
+      .map((multiple) => Math.max(MIN_BUCKET_MS, multiple * magnitude))
+      .filter((step, index, list) => list.indexOf(step) === index)
+      .sort((a, b) => a - b);
+
+    for (const step of candidates) {
+      if (step >= target && bucketCountFor(min, max, step) <= CHART_MAX_BUCKETS) {
+        return step;
+      }
+    }
+
+    // Fall back to widening the largest candidate until the range fits.
+    let step = candidates[candidates.length - 1];
+    while (bucketCountFor(min, max, step) > CHART_MAX_BUCKETS) {
+      step *= 2;
+    }
+    return step;
+  }
+
+  function renderScoreDistribution(currentScore) {
+    const scores = scoreHistory;
+    scoreChartGamesEl.textContent = `${scores.length} game${scores.length === 1 ? "" : "s"}`;
+    scoreChartPlotEl.innerHTML = "";
+
+    if (!scores.length) {
+      scoreChartPlotEl.setAttribute(
+        "aria-label",
+        "Score distribution. No games recorded yet.",
+      );
+      return;
+    }
+
+    const lowest = Math.min(...scores);
+    const highest = Math.max(...scores);
+    const step = chooseBucketSize(lowest, highest);
+    const first = Math.floor(lowest / step) * step;
+    const last = Math.floor(highest / step) * step;
+    const currentBucket = Math.floor(currentScore / step) * step;
+
+    const counts = new Map();
+    for (const score of scores) {
+      const bucket = Math.floor(score / step) * step;
+      counts.set(bucket, (counts.get(bucket) || 0) + 1);
+    }
+
+    const peak = Math.max(1, ...counts.values());
+    const total = scores.length;
+    const summary = [];
+
+    for (let bucket = first; bucket <= last; bucket += step) {
+      const count = counts.get(bucket) || 0;
+      const percent = Math.round((count / total) * 100);
+
+      const column = document.createElement("div");
+      column.className = "chart-col";
+      if (bucket === currentBucket) column.classList.add("current");
+
+      const barArea = document.createElement("div");
+      barArea.className = "chart-bar-area";
+      barArea.title = `${formatTime(bucket)}–${formatTime(bucket + step)}: ${count} game${count === 1 ? "" : "s"} (${percent}%)`;
+
+      if (count > 0) {
+        const bar = document.createElement("div");
+        bar.className = "chart-bar";
+        bar.style.height = `${Math.max(4, (count / peak) * 100)}%`;
+
+        const label = document.createElement("span");
+        label.className = "chart-bar-label";
+        label.textContent = `${percent}%`;
+        bar.appendChild(label);
+
+        barArea.appendChild(bar);
+        summary.push(
+          `${formatTime(bucket)} to ${formatTime(bucket + step)}: ${count} (${percent}%)`,
+        );
+      }
+
+      column.appendChild(barArea);
+
+      const tick = document.createElement("span");
+      tick.className = "chart-tick";
+      tick.textContent = formatTime(bucket);
+      column.appendChild(tick);
+
+      scoreChartPlotEl.appendChild(column);
+    }
+
+    scoreChartPlotEl.setAttribute(
+      "aria-label",
+      `Score distribution across ${scores.length} game${scores.length === 1 ? "" : "s"}. ${summary.join(". ")}.`,
+    );
+  }
+
   function finishGame() {
     state.won = true;
     state.autocompleting = false;
@@ -1166,7 +1311,7 @@
     }
     stopTimer();
 
-    const score = state.elapsed;
+    const score = Math.round(state.elapsed);
     const previousBest = bestTime;
     const isNewBest = previousBest === null || score < previousBest;
     const showConfetti = isNewBest && previousBest !== null;
@@ -1176,6 +1321,9 @@
       saveBestTime(score);
       updateBestDisplay();
     }
+
+    recordScore(score);
+    renderScoreDistribution(score);
 
     finalScoreEl.textContent = formatTime(score);
     finalBestEl.textContent = bestTime === null ? "—" : formatTime(bestTime);
@@ -1199,6 +1347,7 @@
     const layer = waterfallEl;
     layer.innerHTML = "";
     layer.classList.add("is-active");
+    appEl.classList.add("is-waterfalling");
 
     const tableRect = tableEl.getBoundingClientRect();
     const vh = document.documentElement.clientHeight;

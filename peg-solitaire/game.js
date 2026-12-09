@@ -46,6 +46,21 @@ const Game = (function() {
       rows: 6,
       totalHoles: 20
     },
+    cross3: {
+      holes: [
+        { row: 0, col: 2 }, { row: 0, col: 3 }, { row: 0, col: 4 },
+        { row: 1, col: 2 }, { row: 1, col: 3 }, { row: 1, col: 4 },
+        { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 }, { row: 2, col: 4 }, { row: 2, col: 5 }, { row: 2, col: 6 },
+        { row: 3, col: 0 }, { row: 3, col: 1 }, { row: 3, col: 2 }, { row: 3, col: 3 }, { row: 3, col: 4 }, { row: 3, col: 5 }, { row: 3, col: 6 },
+        { row: 4, col: 0 }, { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }, { row: 4, col: 4 }, { row: 4, col: 5 }, { row: 4, col: 6 },
+        { row: 5, col: 2 }, { row: 5, col: 3 }, { row: 5, col: 4 },
+        { row: 6, col: 2 }, { row: 6, col: 3 }, { row: 6, col: 4 }
+      ],
+      moves: [],
+      defaultEmpty: 16,
+      rows: 7,
+      totalHoles: 33
+    },
     square: {
       holes: [
         { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 }, { row: 0, col: 4 },
@@ -94,7 +109,7 @@ const Game = (function() {
     moveHistory: [],
     gameOver: false,
     // Per-board-type finished-game scores (each entry = pegs remaining)
-    scoresByShape: { triangle: [], cross: [], square: [] }
+    scoresByShape: { triangle: [], cross: [], cross3: [], square: [] }
   };
 
   const elements = {};
@@ -127,7 +142,7 @@ const Game = (function() {
       const stored = localStorage.getItem('pegSolitaireScoresByShape');
       if (stored) {
         const parsed = JSON.parse(stored);
-        ['triangle', 'cross', 'square'].forEach(k => {
+        Object.keys(BOARD_SHAPES).forEach(k => {
           if (Array.isArray(parsed[k])) state.scoresByShape[k] = parsed[k];
         });
       } else {

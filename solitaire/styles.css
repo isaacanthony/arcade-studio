@@ -604,6 +604,12 @@ body.dragging * {
   display: block;
 }
 
+/* The completed foundation stacks sit behind the falling cards, so hide them
+   while their own cards are animating down the screen. */
+.app.is-waterfalling .foundation {
+  visibility: hidden;
+}
+
 .waterfall-card {
   position: fixed;
   top: 0;
@@ -688,7 +694,7 @@ body.dragging * {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 1rem;
-  margin: 1.5rem 0 1.2rem;
+  margin: 1.5rem 0 0.65rem;
   padding: 1rem;
   border: 1px solid rgba(232, 199, 122, 0.15);
   border-radius: 12px;
@@ -724,7 +730,7 @@ body.dragging * {
 }
 
 .record {
-  margin: -0.35rem 0 1rem;
+  margin: -0.35rem 0 0.65rem;
   color: var(--gold-bright);
   font-size: 0.78rem;
   font-weight: 700;
@@ -735,6 +741,118 @@ body.dragging * {
 
 .record[hidden] {
   display: none;
+}
+
+/* ---------- Score distribution ---------- */
+
+.score-chart {
+  margin: 0 0 1.1rem;
+  padding: 0.65rem 0.65rem 0.5rem;
+  border: 1px solid rgba(232, 199, 122, 0.15);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+.score-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0 0.2rem 0.5rem;
+  color: rgba(232, 199, 122, 0.72);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.score-chart-games {
+  color: rgba(244, 236, 217, 0.6);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.score-chart-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 0.2rem;
+  overflow: hidden;
+}
+
+.chart-col {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  /* Cap every bar at a quarter of the plot so a single game reads as one
+     narrow column instead of a full-width 100% slab. */
+  max-width: 25%;
+  padding-bottom: 15px;
+}
+
+.chart-bar-area {
+  position: relative;
+  height: clamp(60px, 14vw, 82px);
+  border-bottom: 1px solid rgba(232, 199, 122, 0.18);
+}
+
+.chart-bar {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  left: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 15px;
+  background: linear-gradient(180deg, #f3dda0, #d9b76c 60%, #b8913f);
+  border: 1px solid rgba(232, 199, 122, 0.5);
+  border-top-color: rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  transform-origin: bottom center;
+  animation: chart-bar-grow 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+.chart-bar-label {
+  color: #14251d;
+  font-family: var(--mono);
+  font-size: 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.chart-tick {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(232, 199, 122, 0.72);
+  font-family: var(--mono);
+  font-size: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chart-col.current .chart-bar {
+  background: linear-gradient(180deg, #fff6de, #e8c77a 60%, #c9a24e);
+  box-shadow: 0 0 12px rgba(232, 199, 122, 0.35);
+}
+
+@keyframes chart-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 
 .overlay-btn {
@@ -868,7 +986,8 @@ body.dragging * {
   .card.flip-in,
   .overlay,
   .overlay-panel,
-  .record {
+  .record,
+  .chart-bar {
     animation: none;
   }
 

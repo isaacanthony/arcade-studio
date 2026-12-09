@@ -675,7 +675,7 @@ button {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .final-score-item {
@@ -702,25 +702,6 @@ button {
   font-family: "Courier New", ui-monospace, monospace;
   font-size: clamp(1.5rem, 4.5vw, 2rem);
   font-variant-numeric: tabular-nums;
-}
-
-.record-message {
-  margin: 0 0 16px;
-  color: var(--red);
-  font-size: 0.78rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  animation: record-pulse 1.3s ease-in-out infinite;
-}
-
-.record-message[hidden] {
-  display: none;
-}
-
-@keyframes record-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
 }
 
 /* ---------- Score distribution ---------- */
@@ -757,20 +738,21 @@ button {
 .score-chart-plot {
   display: flex;
   align-items: flex-end;
+  justify-content: center;
   gap: 3px;
   padding: 2px 6px 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  overflow: hidden;
 }
 
 .chart-col {
   position: relative;
   display: flex;
-  flex: 1 0 20px;
+  flex: 1 1 0;
   flex-direction: column;
-  min-width: 20px;
+  min-width: 0;
+  /* Keep every bar to at most a quarter of the plot width, so a single game
+     is a narrow centered bar rather than one full-width 100% slab. */
+  max-width: 25%;
   padding-bottom: 14px;
 }
 
@@ -950,7 +932,6 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .die.rolling,
-  .record-message,
   .overlay-panel,
   .chart-bar {
     animation: none;
