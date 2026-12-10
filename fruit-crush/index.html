@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#08090d">
+  <title>Fruit Crush</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="hud" aria-label="Game score">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="score">0</span>
+      </div>
+    </header>
+
+    <main class="game">
+      <div class="board" id="board" role="group" aria-label="6 by 6 fruit grid"></div>
+    </main>
+  </div>
+
+  <div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow" id="overlay-eyebrow">No more possible moves</p>
+      <h2 id="overlay-title">Game Over</h2>
+
+      <div class="final-scores">
+        <div class="final-score-item">
+          <span>Score</span>
+          <strong id="final-score">0</strong>
+        </div>
+        <div class="final-score-item">
+          <span>Best</span>
+          <strong id="final-high-score">0</strong>
+        </div>
+      </div>
+
+      <figure class="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="primary-btn" id="play-again" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <p class="sr-only" id="live-region" aria-live="polite"></p>
+
+  <script src="game.js"></script>
+</body>
+</html>
