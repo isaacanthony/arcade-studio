@@ -780,6 +780,16 @@ button {
   animation: chart-bar-grow 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
+.chart-col.current .chart-bar {
+  background: linear-gradient(180deg, var(--gold-light), var(--gold) 60%, #a97a26);
+  border-color: #7a5716;
+  box-shadow: 0 0 10px rgba(217, 164, 65, 0.45);
+}
+
+.chart-col.current .chart-bar-label {
+  color: var(--ink);
+}
+
 .chart-bar-label {
   color: #fff;
   font-family: "Courier New", ui-monospace, monospace;

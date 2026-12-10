@@ -17,6 +17,8 @@ const GAMES_PLAYED_KEY = 'yahtzee-games-played';
 const SCORE_HISTORY_KEY = 'yahtzee-score-history';
 const SCORE_HISTORY_LIMIT = 200;
 const SCORE_CHART_MAX_BUCKETS = 8;
+const SCORE_CHART_MIN_BAR_WIDTH = 24;
+const SCORE_CHART_BAR_GAP = 3;
 
 const CATEGORIES = [
   { id: 'ones', label: 'Ones', section: 'upper' },
@@ -566,24 +568,40 @@ function bucketCountFor(min, max, step) {
   return Math.floor(max / step) - Math.floor(min / step) + 1;
 }
 
-function chooseScoreBucketSize(min, max) {
+// Fit the bucket count to the width of the plot so the bars always share the
+// available space instead of overflowing into a horizontal scroll area.
+function maxScoreChartBuckets() {
+  const plotWidth = scoreChartPlotEl.clientWidth;
+  if (!plotWidth) return SCORE_CHART_MAX_BUCKETS;
+
+  const availableWidth = Math.max(0, plotWidth - 12);
+  const fit = Math.floor(
+    (availableWidth + SCORE_CHART_BAR_GAP) /
+      (SCORE_CHART_MIN_BAR_WIDTH + SCORE_CHART_BAR_GAP)
+  );
+
+  return Math.max(2, Math.min(SCORE_CHART_MAX_BUCKETS, fit));
+}
+
+function chooseScoreBucketSize(min, max, maxBuckets = SCORE_CHART_MAX_BUCKETS) {
   const span = Math.max(1, max - min);
-  const target = span / Math.max(1, SCORE_CHART_MAX_BUCKETS - 1);
+  const target = span / Math.max(1, maxBuckets - 1);
   const magnitude = 10 ** Math.floor(Math.log10(target));
-  const candidates = [1, 2, 5, 10]
-    .map((multiple) => Math.max(1, multiple * magnitude))
+  const candidates = [1, 2, 3, 4, 5, 6, 8, 10]
+    .map((multiple) => Math.max(1, Math.round(multiple * magnitude)))
     .filter((step, index, list) => list.indexOf(step) === index)
     .sort((a, b) => a - b);
 
+  // Use the finest step that still keeps every bucket on screen.
   for (const step of candidates) {
-    if (step >= target && bucketCountFor(min, max, step) <= SCORE_CHART_MAX_BUCKETS) {
+    if (bucketCountFor(min, max, step) <= maxBuckets) {
       return step;
     }
   }
 
   // Fall back to widening the largest candidate until the range fits.
   let step = candidates[candidates.length - 1];
-  while (bucketCountFor(min, max, step) > SCORE_CHART_MAX_BUCKETS) {
+  while (bucketCountFor(min, max, step) > maxBuckets) {
     step *= 2;
   }
   return step;
@@ -593,7 +611,7 @@ function renderScoreDistribution(currentScore) {
   const scores = state.scoreHistory;
   const lowest = Math.min(currentScore, ...scores);
   const highest = Math.max(currentScore, ...scores);
-  const bucketSize = chooseScoreBucketSize(lowest, highest);
+  const bucketSize = chooseScoreBucketSize(lowest, highest, maxScoreChartBuckets());
   const counts = new Map();
 
   for (const score of scores) {

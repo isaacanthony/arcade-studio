@@ -54,7 +54,13 @@
   let waterfallTimeout = 0;
   let resizeTimeout = 0;
   let autoTimer = 0;
+  let autoCompleteTimer = 0;
+  let autoCompleteFailed = false;
   let lastDragEnd = -1000;
+  // Touch double-taps are detected from pointer events rather than relying on
+  // the browser's native dblclick, which is unreliable for touch input.
+  let lastTap = null;
+  let lastAutoMoveAt = -1000;
 
   /* ----------------------------------------------------------
      State & helpers
@@ -173,10 +179,13 @@
     const vh = document.documentElement.clientHeight;
     const compact = vw <= 560;
     // The top row and the tableau have independent widths: the aces/deck row
-    // keeps its inset, while the seven game piles run edge to edge with a 1px
-    // margin on each side.
+    // keeps its inset, while the seven game piles run nearly edge to edge.
     const sidePadding = 26;
-    const sideInset = 1;
+    // Portrait screens must keep the outermost columns out of the browser's
+    // edge-swipe strip. Mobile browsers reserve roughly 20px on each side for
+    // their back/forward gesture, so a drag that starts there gets stolen by
+    // the browser (and starts animating a page navigation) instead of the card.
+    const sideInset = compact ? 20 : 1;
     const gapRatio = 0.13;
     const overlapRatio = 0.0885;
 
@@ -191,9 +200,9 @@
 
     if (compact) {
       // Narrow portrait screens: the top row keeps its card size, while the
-      // seven tableau columns overlap a little more so each game card is
-      // visibly larger while the row still spans the full width.
-      cardW = vw / (1 + (PILE_COUNT - 1) * (1 - overlapRatio));
+      // seven tableau columns overlap a little more so each game card stays
+      // large while the row spans the width inside the edge gutters.
+      cardW = (vw - sideInset * 2) / (1 + (PILE_COUNT - 1) * (1 - overlapRatio));
       cardW = Math.min(cardW, vh * 0.2, 88);
       cardW = Math.max(cardW, 30);
       stepW = cardW * (1 - overlapRatio);
@@ -317,11 +326,12 @@
     const allFaceUp = state.tableau.every((pile) =>
       pile.every((card) => card.faceUp),
     );
+    // Once every tableau card is face up the endgame solver can finish the
+    // game by itself (drawing through the stock when needed), so the manual
+    // button stays available as a retry if the automatic pass cannot finish.
     const available =
       !state.won &&
       !state.autocompleting &&
-      state.stock.length === 0 &&
-      state.waste.length === 0 &&
       allFaceUp &&
       state.foundations.some((pile) => pile.length < 13);
 
@@ -373,11 +383,13 @@
       );
     }
 
-    const badge = document.createElement("span");
-    badge.className = "stock-count";
-    badge.textContent = String(state.stock.length);
-    badge.setAttribute("aria-hidden", "true");
-    stockEl.appendChild(badge);
+    if (state.stock.length > 0) {
+      const badge = document.createElement("span");
+      badge.className = "stock-count";
+      badge.textContent = String(state.stock.length);
+      badge.setAttribute("aria-hidden", "true");
+      stockEl.appendChild(badge);
+    }
   }
 
   function renderWaste() {
@@ -547,6 +559,11 @@
       window.clearTimeout(autoTimer);
       autoTimer = 0;
     }
+    if (autoCompleteTimer) {
+      window.clearTimeout(autoCompleteTimer);
+      autoCompleteTimer = 0;
+    }
+    autoCompleteFailed = false;
 
     removeConfetti();
     waterfallEl.classList.remove("is-active");
@@ -650,6 +667,7 @@
     render();
 
     if (options.checkWin !== false) checkWin();
+    maybeAutoComplete();
   }
 
   function checkWin() {
@@ -731,6 +749,7 @@
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
+      cardEl,
       moved: false,
       ghost,
       originals,
@@ -752,6 +771,7 @@
 
     if (!drag.moved && Math.hypot(dx, dy) > 5) {
       drag.moved = true;
+      lastTap = null;
       drag.ghost.classList.add("is-active");
       drag.originals.forEach((el) => el.classList.add("is-drag-source"));
       document.body.classList.add("dragging");
@@ -801,6 +821,7 @@
     const moved = drag.moved;
     const source = drag.source;
     const cards = drag.cards;
+    const tappedCard = drag.cardEl;
     let target = drag.validTarget;
 
     if (moved && !target) {
@@ -816,7 +837,37 @@
       applyMove(source, target, cards);
     } else if (moved) {
       lastDragEnd = performance.now();
+    } else if (
+      event.type === "pointerup" &&
+      (event.pointerType === "touch" || event.pointerType === "pen")
+    ) {
+      registerTap(event, tappedCard);
     }
+  }
+
+  function registerTap(event, cardEl) {
+    if (!cardEl) return;
+
+    const now = performance.now();
+    const doubleTapped =
+      lastTap &&
+      now - lastTap.time <= 300 &&
+      lastTap.id === cardEl.dataset.id &&
+      Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= 30;
+
+    if (!doubleTapped) {
+      lastTap = {
+        time: now,
+        x: event.clientX,
+        y: event.clientY,
+        id: cardEl.dataset.id,
+      };
+      return;
+    }
+
+    lastTap = null;
+    autoMoveCard(cardEl);
+    lastAutoMoveAt = performance.now();
   }
 
   function cleanupDrag() {
@@ -839,10 +890,18 @@
   }
 
   function onDoubleClick(event) {
-    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    // Touch double-taps already ran through registerTap(); skip the native
+    // dblclick that follows so the card is not moved twice.
+    if (performance.now() - lastAutoMoveAt < 350) return;
     if (performance.now() - lastDragEnd < 300) return;
 
     const cardEl = event.target.closest(".card");
+    if (!cardEl || !tableEl.contains(cardEl)) return;
+    autoMoveCard(cardEl);
+  }
+
+  function autoMoveCard(cardEl) {
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
     if (!cardEl || !tableEl.contains(cardEl)) return;
 
     const pileType = cardEl.dataset.pileType;
@@ -897,7 +956,10 @@
   function solverCanPlaceOnTableau(card, pile) {
     if (!pile.length) return card.rank === 13;
     const top = pile[pile.length - 1];
-    return top.faceUp && top.color !== card.color && top.rank - 1 === card.rank;
+    // The solver only runs once every tableau card is face up, and cards it
+    // simulates drawing from the stock are treated as face up too, so the
+    // faceUp flag is intentionally ignored here.
+    return top.color !== card.color && top.rank - 1 === card.rank;
   }
 
   function solverHash(s) {
@@ -925,7 +987,7 @@
     }
     s.tableau.forEach((pile, pileIndex) => {
       const card = pile[pile.length - 1];
-      if (!card || !card.faceUp) return;
+      if (!card) return;
       foundationSources.push({
         source: { type: "tableau", pileIndex, cardIndex: pile.length - 1 },
         card,
@@ -946,12 +1008,17 @@
       }
     });
 
+    // Drawing is tried before rearranging so that, once every card is face up,
+    // the solver naturally flips through the remaining stock first and sends
+    // any exposed card home along the way.
+    if (s.stock.length) {
+      moves.push({ kind: "draw" });
+    }
+
     // Tableau rearrangements expose the card above the moved stack.
     s.tableau.forEach((pile, pileIndex) => {
       for (let cardIndex = 0; cardIndex < pile.length; cardIndex += 1) {
-        if (!pile[cardIndex].faceUp) continue;
         const cards = pile.slice(cardIndex);
-        if (cards.some((card) => !card.faceUp)) continue;
 
         s.tableau.forEach((targetPile, targetIndex) => {
           if (targetIndex === pileIndex) return;
@@ -995,9 +1062,7 @@
       });
     });
 
-    if (s.stock.length) {
-      moves.push({ kind: "draw" });
-    } else if (s.waste.length) {
+    if (!s.stock.length && s.waste.length) {
       moves.push({ kind: "recycle" });
     }
 
@@ -1150,8 +1215,46 @@
     );
   }
 
-  function startAutocomplete() {
+  function hasHiddenTableauCards() {
+    return state.tableau.some((pile) => pile.some((card) => !card.faceUp));
+  }
+
+  function maybeAutoComplete() {
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (autoCompleteFailed || hasHiddenTableauCards()) return;
+
+    // Nothing left to finish (the win check handles a completed board).
+    if (!state.foundations.some((pile) => pile.length < 13)) return;
+
+    if (autoCompleteTimer) window.clearTimeout(autoCompleteTimer);
+    // Hide the manual button while the automatic pass is queued, then give the
+    // last flip animation a moment to finish before taking over the table.
+    autocompleteBtn.hidden = true;
+    setStatus("Every card is face up — finishing the table…");
+    autoCompleteTimer = window.setTimeout(
+      runAutoComplete,
+      reduceMotion.matches ? 0 : 450,
+    );
+  }
+
+  function runAutoComplete() {
+    autoCompleteTimer = 0;
+    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (autoCompleteFailed || hasHiddenTableauCards()) return;
+
+    // Let an in-progress gesture finish instead of yanking the card away.
+    if (drag) {
+      autoCompleteTimer = window.setTimeout(runAutoComplete, 250);
+      return;
+    }
+
+    startAutocomplete({ automatic: true });
+  }
+
+  function startAutocomplete(options = {}) {
     if (state.won || state.autocompleting) return;
+    // The endgame solver assumes every tableau card is face up.
+    if (hasHiddenTableauCards()) return;
 
     cleanupDrag();
     state.autocompleting = true;
@@ -1167,8 +1270,13 @@
 
     if (!solution || solution.length === 0) {
       state.autocompleting = false;
-      autocompleteBtn.hidden = true;
-      setStatus("No automatic moves are available.");
+      if (options.automatic) autoCompleteFailed = true;
+      updateAutocompleteButton();
+      if (options.automatic) {
+        setStatus("No automatic finish is available — keep playing.");
+      } else {
+        setStatus("No automatic moves are available.");
+      }
       return;
     }
 
@@ -1308,6 +1416,10 @@
     if (autoTimer) {
       window.clearTimeout(autoTimer);
       autoTimer = 0;
+    }
+    if (autoCompleteTimer) {
+      window.clearTimeout(autoCompleteTimer);
+      autoCompleteTimer = 0;
     }
     stopTimer();
 
