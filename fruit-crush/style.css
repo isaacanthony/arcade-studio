@@ -142,6 +142,13 @@ button {
   touch-action: none;
 }
 
+/* Raise the board ~5% when there is spare vertical room around it. */
+@container (max-aspect-ratio: 5 / 6) {
+  .board {
+    transform: translateY(-5%);
+  }
+}
+
 .cell {
   position: relative;
   display: flex;
@@ -227,7 +234,7 @@ button {
 .tile {
   display: block;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  font-size: clamp(1.55rem, 7.1vw, 2.7rem);
+  font-size: clamp(1.78rem, 8.2vw, 3.1rem);
   line-height: 1;
   pointer-events: none;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
@@ -599,7 +606,7 @@ body.is-dragging {
   }
 
   .tile {
-    font-size: clamp(1.4rem, 8.2vw, 2.3rem);
+    font-size: clamp(1.61rem, 9.4vw, 2.65rem);
   }
 }
 
