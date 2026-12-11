@@ -19,6 +19,8 @@
   --board-w: 716px;
   --tableau-w: 716px;
   --top-w: 716px;
+  /* Extra breathing room above the board; nudges the whole layout down. */
+  --board-top-offset: 28px;
   --card-radius: clamp(4px, calc(var(--card-w) * 0.08), 9px);
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
 }
@@ -95,7 +97,7 @@ button {
   align-items: center;
   width: 100%;
   min-height: 0;
-  padding: calc(clamp(8px, 1.8vh, 18px) + env(safe-area-inset-top)) 0 0;
+  padding: calc(clamp(8px, 1.8vh, 18px) + var(--board-top-offset) + env(safe-area-inset-top)) 0 0;
 }
 
 .board {
