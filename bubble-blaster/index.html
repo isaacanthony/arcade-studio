@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#120a28">
+  <title>Bubble Blaster</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game" aria-label="Bubble Blaster game board"></canvas>
+
+    <div class="hud-score" aria-label="Current score">
+      <span class="hud-score-label">Score</span>
+      <span id="score" class="hud-score-value" aria-live="polite">0</span>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="panel">
+        <h1 class="title">Bubble Blaster</h1>
+        <div class="start-bubbles" aria-hidden="true">
+          <span class="start-bubble" style="--light:#ffe4e6; --base:#e11d48; --dark:#9f1239"><span>R</span></span>
+          <span class="start-bubble" style="--light:#ffedd5; --base:#f97316; --dark:#9a3412"><span>O</span></span>
+          <span class="start-bubble" style="--light:#fff8c9; --base:#ffd93d; --dark:#9d7100"><span>Y</span></span>
+          <span class="start-bubble" style="--light:#dcfce7; --base:#22c55e; --dark:#15803d"><span>G</span></span>
+          <span class="start-bubble" style="--light:#dbeafe; --base:#3b82f6; --dark:#1e40af"><span>B</span></span>
+          <span class="start-bubble" style="--light:#f3e8ff; --base:#9333ea; --dark:#6b21a8"><span>P</span></span>
+        </div>
+        <button id="start-btn" class="btn btn--primary" type="button">Play</button>
+      </div>
+    </div>
+
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="panel">
+        <p class="eyebrow" id="over-eyebrow">The bubbles broke through</p>
+        <h2 class="title title--danger">Game Over</h2>
+        <div class="result-grid">
+          <div class="result">
+            <span class="result-label">Score</span>
+            <span id="over-score" class="result-value">0</span>
+          </div>
+          <div class="result">
+            <span class="result-label">Best</span>
+            <span id="over-best" class="result-value">0</span>
+          </div>
+        </div>
+
+        <figure class="score-chart">
+          <figcaption class="score-chart-head">
+            <span>Score distribution</span>
+            <span class="score-chart-games" id="score-chart-games">0 games</span>
+          </figcaption>
+          <div
+            class="score-chart-plot"
+            id="score-chart-plot"
+            role="img"
+            aria-label="Score distribution"
+          ></div>
+        </figure>
+
+        <button id="play-again" class="btn btn--primary" type="button">Play Again</button>
+      </div>
+    </div>
+
+    <p class="sr-only" id="live-region" aria-live="polite"></p>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
