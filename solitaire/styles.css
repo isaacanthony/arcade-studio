@@ -126,8 +126,8 @@ button {
   align-items: flex-start;
   gap: max(10px, calc(var(--card-w) * 0.18));
   width: 100%;
-  /* Lift the stock/waste row further off the bottom edge. */
-  margin: var(--row-gap) auto clamp(18px, 4.5vh, 44px);
+  /* Lift the stock/waste row well off the bottom edge. */
+  margin: var(--row-gap) auto clamp(36px, 9vh, 84px);
 }
 
 #tableau {
