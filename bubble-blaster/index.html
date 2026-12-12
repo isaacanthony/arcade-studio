@@ -11,10 +11,17 @@
   <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 </head>
 <body>
+  <svg class="clip-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <clipPath id="rounded-hex-clip" clipPathUnits="objectBoundingBox">
+        <path d="M0.4 0.05 Q0.5 0 0.6 0.05 L0.9 0.2 Q1 0.25 1 0.35 L1 0.65 Q1 0.75 0.9 0.8 L0.6 0.95 Q0.5 1 0.4 0.95 L0.1 0.8 Q0 0.75 0 0.65 L0 0.35 Q0 0.25 0.1 0.2 Z"/>
+      </clipPath>
+    </defs>
+  </svg>
   <div id="game-shell">
     <canvas id="game" aria-label="Bubble Blaster game board"></canvas>
 
-    <div class="hud-score" aria-label="Current score">
+    <div class="hud-score sr-only" aria-label="Current score">
       <span class="hud-score-label">Score</span>
       <span id="score" class="hud-score-value" aria-live="polite">0</span>
     </div>

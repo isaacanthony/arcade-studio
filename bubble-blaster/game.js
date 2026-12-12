@@ -27,6 +27,7 @@ const COLUMNS = 10;
 const START_ROWS = 5;
 const MIN_VISIBLE_ROWS = 13;
 const BOTTOM_PAD = 6;
+const SHOOTER_LIFT = 0.8;
 const DANGER_GAP = 2.45;
 const MAX_PLAY_WIDTH = 620;
 const FIXED_DT = 1 / 60;
@@ -34,7 +35,7 @@ const MAX_FRAME_DT = 0.1;
 const MIN_AIM = 0.26;
 const RESOLVE_DELAY = 0.55;
 const ROW_DROP_TIME = 0.34;
-const SHOTS_PER_ROW = 3;
+const SHOTS_PER_ROW = 2;
 const HISTORY_LIMIT = 200;
 const BEST_KEY = 'bubble-blaster-best';
 const HISTORY_KEY = 'bubble-blaster-score-history';
@@ -89,6 +90,7 @@ let rowDrop = 0;
 let dropTimer = 0;
 let resolveTimer = 0;
 let shotsSinceRow = 0;
+let scorePulse = 0;
 let pointerId = null;
 let lastTime = 0;
 let accumulator = 0;
@@ -155,6 +157,31 @@ function hexPath(target, x, y, radius) {
     const py = y + Math.sin(angle) * radius;
     if (index === 0) target.moveTo(px, py);
     else target.lineTo(px, py);
+  }
+  target.closePath();
+}
+
+function roundedHexPath(target, x, y, radius) {
+  const points = [];
+  for (let index = 0; index < 6; index += 1) {
+    const angle = -Math.PI / 2 + (index * Math.PI) / 3;
+    points.push({
+      x: x + Math.cos(angle) * radius,
+      y: y + Math.sin(angle) * radius
+    });
+  }
+
+  // Start halfway along the last edge so every corner reads as a soft curve.
+  const startX = (points[5].x + points[0].x) / 2;
+  const startY = (points[5].y + points[0].y) / 2;
+  const cornerRadius = radius * 0.32;
+
+  target.beginPath();
+  target.moveTo(startX, startY);
+  for (let index = 0; index < 6; index += 1) {
+    const point = points[index];
+    const next = points[(index + 1) % 6];
+    target.arcTo(point.x, point.y, next.x, next.y, cornerRadius);
   }
   target.closePath();
 }
@@ -237,7 +264,7 @@ function resize() {
   const maxCellByWidth = Math.min(width, MAX_PLAY_WIDTH) / COLUMNS;
   const maxCellByHeight =
     (2 * (height - fieldTop - BOTTOM_PAD)) /
-    (MIN_VISIBLE_ROWS * Math.sqrt(3) + 1 + DANGER_GAP + 2 / Math.sqrt(3));
+    (MIN_VISIBLE_ROWS * Math.sqrt(3) + 1 + DANGER_GAP + SHOOTER_LIFT + 2 / Math.sqrt(3));
   const cellW = Math.max(22, Math.min(maxCellByWidth, maxCellByHeight));
 
   const playW = Math.min(width, cellW * COLUMNS);
@@ -258,7 +285,7 @@ function resize() {
   layout.fieldTop = fieldTop;
   layout.topCenter = fieldTop + hexRadius;
   layout.shooterX = playX + playW / 2;
-  layout.muzzleY = height - BOTTOM_PAD - radius;
+  layout.muzzleY = height - BOTTOM_PAD - radius * (1 + SHOOTER_LIFT);
   layout.dangerY = layout.muzzleY - radius * DANGER_GAP;
   layout.speed = clamp(playW * 1.9, 760, 1250);
 
@@ -334,7 +361,7 @@ function buildBubbleSprites() {
     g.save();
     g.shadowColor = color.glow;
     g.shadowBlur = s * 0.62;
-    hexPath(g, cx, cy, s);
+    roundedHexPath(g, cx, cy, s);
     const gradient = g.createRadialGradient(
       cx - s * 0.3,
       cy - s * 0.36,
@@ -350,7 +377,7 @@ function buildBubbleSprites() {
     g.fill();
     g.restore();
 
-    hexPath(g, cx, cy, s);
+    roundedHexPath(g, cx, cy, s);
     g.lineWidth = Math.max(1, s * 0.085);
     g.strokeStyle = 'rgba(255, 255, 255, 0.36)';
     g.stroke();
@@ -1119,6 +1146,7 @@ function updateHud(animate) {
       scoreEl.classList.remove('bump');
       void scoreEl.offsetWidth;
       scoreEl.classList.add('bump');
+      scorePulse = 1;
     }
   }
 }
@@ -1139,6 +1167,7 @@ function startRun() {
   dropTimer = 0;
   resolveTimer = 0;
   shotsSinceRow = 0;
+  scorePulse = 0;
   pointerId = null;
   keys.left = false;
   keys.right = false;
@@ -1350,6 +1379,10 @@ function update(dt) {
   updateAmbient(dt);
   updateEffects(dt);
 
+  if (scorePulse > 0) {
+    scorePulse = Math.max(0, scorePulse - dt * 3.4);
+  }
+
   if (gameState === STATE.AIMING) {
     const direction = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     if (direction !== 0) {
@@ -1369,6 +1402,7 @@ function update(dt) {
     if (resolveTimer <= 0) {
       if (shotsSinceRow >= SHOTS_PER_ROW) {
         shotsSinceRow = 0;
+        aimDirty = true;
         addNewRow();
       } else {
         aimDirty = true;
@@ -1452,47 +1486,23 @@ function drawField() {
       layout.height - layout.fieldTop + 12
     );
   }
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.16)';
-  ctx.lineWidth = 1.5;
-  ctx.shadowColor = 'rgba(167, 139, 250, 0.4)';
-  ctx.shadowBlur = 12;
-  ctx.beginPath();
-  ctx.moveTo(layout.playX + 0.5, layout.fieldTop - 4);
-  ctx.lineTo(layout.playX + 0.5, layout.height);
-  ctx.moveTo(layout.playX + layout.playW - 0.5, layout.fieldTop - 4);
-  ctx.lineTo(layout.playX + layout.playW - 0.5, layout.height);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.09)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(layout.playX, layout.fieldTop - 3.5);
-  ctx.lineTo(layout.playX + layout.playW, layout.fieldTop - 3.5);
-  ctx.stroke();
 }
 
-function drawDangerLine() {
-  const time = performance.now() / 1000;
-  const startX = layout.playX + 3;
-  const endX = layout.playX + layout.playW - 3;
+function drawBottomZone() {
+  const top = layout.dangerY;
+  const height = layout.height - top;
+  if (height <= 0) return;
+
+  // A subtle dark band below the danger line (including the shooter,
+  // NEXT bubble and score) marks the bottom of the board without a line.
+  const gradient = ctx.createLinearGradient(0, top, 0, layout.height);
+  gradient.addColorStop(0, 'rgba(2, 1, 8, 0.12)');
+  gradient.addColorStop(0.22, 'rgba(2, 1, 8, 0.2)');
+  gradient.addColorStop(1, 'rgba(2, 1, 8, 0.28)');
 
   ctx.save();
-  ctx.setLineDash([7, 10]);
-  ctx.lineDashOffset = -time * 18;
-  ctx.strokeStyle = 'rgba(255, 117, 165, 0.28)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-
-  for (let x = startX; x <= endX; x += 7) {
-    const y = layout.dangerY + Math.sin(x * 0.045 + time * 1.8) * 2.2;
-    if (x === startX) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-
-  ctx.stroke();
+  ctx.fillStyle = gradient;
+  ctx.fillRect(layout.playX, top, layout.playW, height);
   ctx.restore();
 }
 
@@ -1571,23 +1581,64 @@ function drawProjectile() {
 }
 
 function drawBlaster() {
-  const x = layout.shooterX;
-  const y = layout.muzzleY;
-  const radius = layout.radius;
+  drawBubbleSprite(layout.shooterX, layout.muzzleY, currentColor, 1);
+}
 
-  drawBubbleSprite(x, y, currentColor, 1);
+function drawHud() {
+  const r = layout.radius;
+  const bubbleScale = 0.72;
+  const bubbleH = layout.hexRadius * 2 * bubbleScale;
+  const bubbleW = layout.cellW * bubbleScale;
+  const centerY = layout.muzzleY;
+  const inset = Math.max(14, r * 0.7);
+  const labelSize = Math.round(clamp(r * 0.62, 10, 18));
+  const labelFont = `700 ${labelSize}px Fredoka, ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`;
+  const valueFont = (size) =>
+    `500 ${size}px Fredoka, ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif`;
+  const scoreX = layout.playX + inset;
+  const nextX = layout.playX + layout.playW - inset - bubbleW / 2;
+  const labelY = centerY - bubbleH / 2 - r * 0.58;
+  const labelColor = 'rgba(206, 193, 255, 0.8)';
 
-  // Keep the next bubble queued on the right side of the play field.
-  const previewX = layout.playX + layout.playW - radius * 2;
-  const previewY = y;
-  drawBubbleSprite(previewX, previewY, nextColor, 0.72, 0.96);
+  drawBubbleSprite(nextX, centerY, nextColor, bubbleScale, 0.96);
+
+  // Smaller, lighter score digits, still centered with the next bubble.
+  const scoreText = String(score);
+  const valueHeight = bubbleH * 0.68;
+  const baseSize = Math.max(18, valueHeight * 1.8);
+  ctx.save();
+  ctx.font = valueFont(baseSize);
+  const probe = ctx.measureText('0');
+  const probeH = (probe.actualBoundingBoxAscent || baseSize * 0.72) +
+    (probe.actualBoundingBoxDescent || 0);
+  const valueSize = probeH > 0 ? (baseSize * valueHeight) / probeH : baseSize;
+  ctx.font = valueFont(valueSize);
+  const metrics = ctx.measureText(scoreText);
+  const ascent = metrics.actualBoundingBoxAscent || valueSize * 0.72;
+  const descent = metrics.actualBoundingBoxDescent || 0;
+  const pulse = 1 + scorePulse * 0.16;
+
+  ctx.translate(scoreX + metrics.width / 2, centerY);
+  ctx.scale(pulse, pulse);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const baseline = (ascent - descent) / 2;
+  ctx.fillStyle = 'rgba(10, 4, 26, 0.45)';
+  ctx.fillText(scoreText, 0, baseline + valueSize * 0.045);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.shadowColor = 'rgba(167, 139, 250, 0.35)';
+  ctx.shadowBlur = valueSize * 0.12;
+  ctx.fillText(scoreText, 0, baseline);
+  ctx.restore();
 
   ctx.save();
-  ctx.fillStyle = 'rgba(206, 193, 255, 0.78)';
-  ctx.font = `800 ${Math.max(9, Math.round(radius * 0.46))}px -apple-system, "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
+  ctx.font = labelFont;
+  ctx.fillStyle = labelColor;
   ctx.textBaseline = 'middle';
-  ctx.fillText('NEXT', previewX, previewY - radius * 1.18);
+  ctx.textAlign = 'left';
+  ctx.fillText('SCORE', scoreX, labelY);
+  ctx.textAlign = 'center';
+  ctx.fillText('NEXT', nextX, labelY);
   ctx.restore();
 }
 
@@ -1643,12 +1694,13 @@ function render() {
   drawBackground();
   drawAmbient();
   drawField();
-  drawDangerLine();
+  drawBottomZone();
   drawAimPath();
   drawGrid();
   drawEffects();
   drawProjectile();
   drawBlaster();
+  drawHud();
 }
 
 /* ------------------------------------------------------------

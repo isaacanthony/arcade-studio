@@ -87,55 +87,8 @@ button {
   touch-action: none;
 }
 
-/* ---------- Score (bottom left) ---------- */
-
-.hud-score {
-  position: absolute;
-  left: calc(16px + env(safe-area-inset-left));
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 12;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 92px;
-  padding: 10px 14px 11px;
-  background: rgba(17, 10, 38, 0.62);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.26);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  pointer-events: none;
-}
-
-.hud-score-label {
-  color: #b9a9e8;
-  font-size: 0.54rem;
-  font-weight: 800;
-  letter-spacing: 0.24em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.hud-score-value {
-  color: #ffffff;
-  font-family: var(--mono);
-  font-size: clamp(1.4rem, 4vw, 1.8rem);
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-shadow: 0 0 18px rgba(255, 255, 255, 0.18);
-}
-
-.hud-score-value.bump {
-  animation: score-bump 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.45);
-}
-
-@keyframes score-bump {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.22); }
-  100% { transform: scale(1); }
-}
+/* The score and NEXT pair are drawn on the canvas so they share exact
+   label metrics and a matching bubble/value height. */
 
 /* ---------- Overlays ---------- */
 
@@ -215,19 +168,36 @@ button {
   font-weight: 900;
   letter-spacing: -0.035em;
   line-height: 0.94;
-  background: linear-gradient(100deg, #8ec5ff 4%, #c084fc 30%, #ff6b81 58%, #ffd93d 88%);
+  background: linear-gradient(
+    105deg,
+    #8ee7ff 0%,
+    #2fa8e8 16%,
+    #c9f3ff 31%,
+    #ffffff 40%,
+    #7fd8f7 52%,
+    #148bd0 68%,
+    #67e8f9 84%,
+    #b7f1ff 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 22px rgba(255, 95, 143, 0.16));
+  filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.3));
 }
 
 .title--danger {
   margin-bottom: 20px;
-  background: linear-gradient(100deg, #ff9ab8, #ff5f8f 44%, #ffbd6b);
+  background: linear-gradient(
+    105deg,
+    #9ff0ff 0%,
+    #38bdf8 30%,
+    #e8fbff 46%,
+    #0ea5e9 68%,
+    #7dd3fc 88%
+  );
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 6px 22px rgba(255, 95, 143, 0.24));
+  filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.34));
 }
 
 /* Start screen bubble row */
@@ -253,7 +223,7 @@ button {
     var(--base) 46%,
     var(--dark) 100%
   );
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  clip-path: url(#rounded-hex-clip);
   filter: drop-shadow(0 7px 12px rgba(0, 0, 0, 0.28));
   animation: start-bubble-bob 3.4s ease-in-out infinite;
 }
@@ -308,11 +278,15 @@ button {
 }
 
 .btn--primary {
-  color: var(--ink);
-  background: linear-gradient(115deg, #ff9ab8 0%, #ffd27a 36%, #9df0ff 72%, #c4b5fd 100%);
+  color: #06283f;
+  background:
+    radial-gradient(ellipse at 28% 0%, rgba(255, 255, 255, 0.85), transparent 52%),
+    linear-gradient(160deg, #d9f6ff 0%, #8ddcf8 26%, #38bdf8 52%, #0ea5e9 78%, #0369a1 100%);
+  border: 1px solid rgba(224, 247, 255, 0.6);
   box-shadow:
-    0 12px 30px rgba(255, 95, 143, 0.28),
-    0 2px 0 rgba(255, 255, 255, 0.4) inset;
+    0 12px 30px rgba(14, 165, 233, 0.32),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -4px 10px rgba(3, 105, 161, 0.35);
 }
 
 .btn--primary:hover {
@@ -496,6 +470,14 @@ button {
 
 /* ---------- Utility ---------- */
 
+.clip-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .sr-only {
   position: absolute !important;
   width: 1px;
@@ -511,13 +493,6 @@ button {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 420px) {
-  .hud-score {
-    left: calc(11px + env(safe-area-inset-left));
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    min-width: 80px;
-    padding: 8px 11px 9px;
-  }
-
   .panel {
     padding: 22px 18px 24px;
   }
@@ -563,7 +538,6 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .panel,
   .chart-bar,
-  .hud-score-value.bump,
   .start-bubble {
     animation: none;
   }
