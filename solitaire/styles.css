@@ -18,9 +18,6 @@
   --row-gap: 12px;
   --board-w: 716px;
   --tableau-w: 716px;
-  --top-w: 716px;
-  /* Extra breathing room above the board; nudges the whole layout down. */
-  --board-top-offset: 28px;
   --card-radius: clamp(4px, calc(var(--card-w) * 0.08), 9px);
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
 }
@@ -88,6 +85,8 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  /* Breathing room above the score / New Game row. */
+  padding-top: calc(clamp(10px, 2.2vh, 24px) + env(safe-area-inset-top));
 }
 
 .table {
@@ -97,7 +96,7 @@ button {
   align-items: center;
   width: 100%;
   min-height: 0;
-  padding: calc(clamp(8px, 1.8vh, 18px) + var(--board-top-offset) + env(safe-area-inset-top)) 0 0;
+  padding: clamp(6px, 1.2vh, 14px) 0 calc(clamp(8px, 1.8vh, 18px) + env(safe-area-inset-bottom));
 }
 
 .board {
@@ -109,22 +108,33 @@ button {
   min-height: 0;
 }
 
-.top-row {
-  display: grid;
+/* The four ace piles sit centred beneath the top bar. */
+.foundations {
+  display: flex;
   flex: 0 0 auto;
-  /* First six tracks use the (possibly overlapping) column step; the last
-     track is a full card so the deck lands flush with the row's edge. */
-  grid-template-columns: repeat(6, var(--step-w)) var(--card-w);
-  width: var(--top-w);
-  height: var(--card-h);
+  justify-content: center;
+  gap: max(4px, calc(var(--card-w) * 0.13));
+  width: 100%;
   margin: 0 auto;
+}
+
+/* The deck and flip pile live at the bottom of the table, centred together. */
+.draw-row {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: flex-start;
+  gap: max(10px, calc(var(--card-w) * 0.18));
+  width: 100%;
+  /* Lift the stock/waste row further off the bottom edge. */
+  margin: var(--row-gap) auto clamp(18px, 4.5vh, 44px);
 }
 
 #tableau {
   display: grid;
   flex: 1 1 auto;
   /* Tableau cards use their own (slightly larger) sizing so the seven piles
-     can span the screen while the top row keeps its padding. */
+     can span the screen while the foundation row keeps its padding. */
   --card-w: var(--t-card-w);
   --card-h: var(--t-card-h);
   --step-w: var(--t-step-w);
@@ -149,12 +159,10 @@ button {
 }
 
 .waste {
-  grid-column: 6;
   overflow: visible;
 }
 
 .stock {
-  grid-column: 7;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -174,22 +182,22 @@ button {
 
 /* With overlapping columns, keep the empty-column placeholder inside its own
    visible strip and start it where the previous card ends, so it never draws
-   dashed lines over the neighbouring card. */
-.is-compact .slot {
+   dashed lines over the neighbouring card. Only the tableau overlaps; the
+   foundations, waste and stock keep full-width slots. */
+.is-compact .pile.tableau > .slot {
   left: calc(var(--card-w) - var(--step-w));
   width: var(--step-w);
 }
 
-/* Portrait: only the tableau columns overlap. The foundations, waste and
-   stock sit side by side with even gaps instead. */
-.is-compact .top-row {
-  display: flex;
-  justify-content: space-between;
-}
-
-.is-compact .top-row .slot {
-  left: 0;
-  width: var(--card-w);
+/* The ace slots and the draw piles sit on open felt, so give their outlines
+   a little more presence than the tableau's empty-column placeholders. */
+.foundations .slot,
+.draw-row .slot {
+  border-color: rgba(232, 199, 122, 0.5);
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow:
+    inset 0 6px 20px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(232, 199, 122, 0.08);
 }
 
 .slot-glyph {
@@ -210,7 +218,7 @@ button {
   border-radius: var(--card-radius);
 }
 
-.footer {
+.topbar {
   position: relative;
   z-index: 5;
   display: flex;
@@ -219,20 +227,20 @@ button {
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  padding: 0.65rem clamp(0.8rem, 3vw, 1.7rem) calc(0.65rem + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(232, 199, 122, 0.12);
-  background: linear-gradient(180deg, rgba(4, 18, 13, 0.3), rgba(3, 12, 9, 0.92));
+  padding: 0.65rem clamp(0.8rem, 3vw, 1.7rem);
+  border-bottom: 1px solid rgba(232, 199, 122, 0.12);
+  background: linear-gradient(180deg, rgba(3, 12, 9, 0.92), rgba(4, 18, 13, 0.3));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-.footer-stats {
+.topbar-stats {
   display: flex;
   align-items: center;
   gap: clamp(0.9rem, 3.2vw, 2.2rem);
 }
 
-.footer-actions {
+.topbar-actions {
   display: flex;
   align-items: center;
   gap: clamp(0.45rem, 1.8vw, 0.8rem);
@@ -294,41 +302,7 @@ button {
   transform: translateY(0) scale(0.98);
 }
 
-.autocomplete-btn {
-  border: 1px solid rgba(232, 199, 122, 0.55);
-  border-radius: 10px;
-  padding: 0.58rem 1.05rem;
-  color: var(--gold-bright);
-  background: rgba(4, 18, 13, 0.66);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  font-size: clamp(0.68rem, 2vmin, 0.8rem);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.autocomplete-btn[hidden] {
-  display: none;
-}
-
-.autocomplete-btn:hover {
-  background: rgba(232, 199, 122, 0.14);
-  transform: translateY(-1px);
-  box-shadow:
-    0 9px 22px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-.autocomplete-btn:active {
-  transform: translateY(0) scale(0.98);
-}
-
 .new-game-btn:focus-visible,
-.autocomplete-btn:focus-visible,
 .overlay-btn:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 3px;
@@ -973,12 +947,11 @@ body.dragging * {
     display: none;
   }
 
-  .footer {
+  .topbar {
     gap: 0.7rem;
   }
 
-  .new-game-btn,
-  .autocomplete-btn {
+  .new-game-btn {
     padding: 0.55rem 0.7rem;
   }
 }
@@ -998,7 +971,6 @@ body.dragging * {
   }
 
   .new-game-btn,
-  .autocomplete-btn,
   .overlay-btn {
     transition: none;
   }

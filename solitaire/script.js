@@ -21,7 +21,9 @@
   const AUTO_MAX_DEPTH = 200;
 
   const appEl = document.getElementById("app");
+  const topbarEl = document.querySelector(".topbar");
   const tableEl = document.getElementById("table");
+  const drawRowEl = document.querySelector(".draw-row");
   const stockEl = document.getElementById("stock");
   const wasteEl = document.getElementById("waste");
   const tableauEl = document.getElementById("tableau");
@@ -38,7 +40,6 @@
   const scoreChartGamesEl = document.getElementById("score-chart-games");
   const scoreChartPlotEl = document.getElementById("score-chart-plot");
   const newGameBtn = document.getElementById("new-game");
-  const autocompleteBtn = document.getElementById("autocomplete");
   const overlayNewGameBtn = document.getElementById("overlay-new-game");
   const waterfallEl = document.getElementById("waterfall");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -178,76 +179,74 @@
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
     const compact = vw <= 560;
-    // The top row and the tableau have independent widths: the aces/deck row
-    // keeps its inset, while the seven game piles run nearly edge to edge.
-    const sidePadding = 26;
-    // Portrait screens must keep the outermost columns out of the browser's
-    // edge-swipe strip. Mobile browsers reserve roughly 20px on each side for
-    // their back/forward gesture, so a drag that starts there gets stolen by
-    // the browser (and starts animating a page navigation) instead of the card.
+    // Every pile uses the same card size. The seven-tableau row is the widest,
+    // so its spacing sets the maximum width before the height fit below.
     const sideInset = compact ? 20 : 1;
     const gapRatio = 0.13;
     const overlapRatio = 0.0885;
+    const tableauOverlap = 0.14;
 
     let cardW;
     let stepW;
-    let tCardW;
     let tStepW;
     let rowGap;
-    let boardW;
-    let tableauW;
-    let topW;
 
     if (compact) {
-      // Narrow portrait screens: the top row keeps its card size, while the
-      // seven tableau columns overlap a little more so each game card stays
-      // large while the row spans the width inside the edge gutters.
-      cardW = (vw - sideInset * 2) / (1 + (PILE_COUNT - 1) * (1 - overlapRatio));
-      cardW = Math.min(cardW, vh * 0.2, 88);
+      cardW = (vw - sideInset * 2) / (1 + (PILE_COUNT - 1) * (1 - tableauOverlap));
+      cardW = Math.min(cardW, vh * 0.24, 120);
       cardW = Math.max(cardW, 30);
       stepW = cardW * (1 - overlapRatio);
-
-      const tableauOverlap = 0.14;
-      tCardW =
-        (vw - sideInset * 2) / (1 + (PILE_COUNT - 1) * (1 - tableauOverlap));
-      tCardW = Math.min(tCardW, vh * 0.22, 120);
-      tCardW = Math.max(tCardW, cardW);
-      tStepW = (vw - sideInset * 2 - tCardW) / (PILE_COUNT - 1);
-      if (!(tStepW > 0)) tStepW = tCardW * (1 - tableauOverlap);
-      rowGap = Math.max(18, cardW * 0.28);
     } else {
-      // The top row keeps the 26px side padding it has always had.
-      cardW = (vw - sidePadding * 2) / (PILE_COUNT + (PILE_COUNT - 1) * gapRatio);
-      cardW = Math.min(cardW, vh * 0.17, 160);
+      cardW = (vw - sideInset * 2) / (PILE_COUNT + (PILE_COUNT - 1) * gapRatio);
+      cardW = Math.min(cardW, 360);
       cardW = Math.max(cardW, 34);
       const gap = Math.max(4, cardW * gapRatio);
       stepW = cardW + gap;
-      rowGap = gap + cardW * 0.06;
-
-      // The tableau gets the full screen minus 1px each side, so its cards are
-      // a little larger than the top-row cards.
-      tCardW = (vw - sideInset * 2) / (PILE_COUNT + (PILE_COUNT - 1) * gapRatio);
-      tCardW = Math.min(tCardW, vh * 0.24, 360);
-      tCardW = Math.max(tCardW, 34);
-      const tGap = Math.max(4, tCardW * gapRatio);
-      tStepW = tCardW + tGap;
     }
 
-    boardW = vw;
-    tableauW = tCardW + tStepW * (PILE_COUNT - 1);
-    topW = cardW + stepW * (PILE_COUNT - 1);
+    // The ace, draw and tableau piles all share one size, so on shorter
+    // screens every card shrinks together to keep the board inside the
+    // viewport. The fit accounts for two card rows, their gaps, and a tableau
+    // with room for roughly ten fanned cards.
+    const topbarBottom = topbarEl ? topbarEl.getBoundingClientRect().bottom : 0;
+    const tableStyles = getComputedStyle(tableEl);
+    const tablePadY =
+      (parseFloat(tableStyles.paddingTop) || 0) +
+      (parseFloat(tableStyles.paddingBottom) || 0);
+    const drawMarginBottom = drawRowEl
+      ? parseFloat(getComputedStyle(drawRowEl).marginBottom) || 0
+      : 0;
+    const available = Math.max(
+      0,
+      vh - topbarBottom - tablePadY - drawMarginBottom - 2,
+    );
+    const heightFit = compact ? (available - 36) / 5.1 : available / 5.48;
+    cardW = Math.min(cardW, Math.max(30, heightFit));
+
+    if (compact) {
+      stepW = cardW * (1 - overlapRatio);
+      tStepW = cardW * (1 - tableauOverlap);
+      rowGap = Math.max(18, cardW * 0.28);
+    } else {
+      const gap = Math.max(4, cardW * gapRatio);
+      stepW = cardW + gap;
+      tStepW = stepW;
+      rowGap = gap + cardW * 0.06;
+    }
+
+    const boardW = vw;
+    const tableauW = cardW + tStepW * (PILE_COUNT - 1);
 
     const root = document.documentElement.style;
     root.setProperty("--card-w", `${cardW.toFixed(2)}px`);
     root.setProperty("--card-h", `${(cardW * 1.4).toFixed(2)}px`);
     root.setProperty("--step-w", `${stepW.toFixed(2)}px`);
-    root.setProperty("--t-card-w", `${tCardW.toFixed(2)}px`);
-    root.setProperty("--t-card-h", `${(tCardW * 1.4).toFixed(2)}px`);
+    root.setProperty("--t-card-w", `${cardW.toFixed(2)}px`);
+    root.setProperty("--t-card-h", `${(cardW * 1.4).toFixed(2)}px`);
     root.setProperty("--t-step-w", `${tStepW.toFixed(2)}px`);
     root.setProperty("--row-gap", `${rowGap.toFixed(2)}px`);
     root.setProperty("--board-w", `${boardW.toFixed(2)}px`);
     root.setProperty("--tableau-w", `${tableauW.toFixed(2)}px`);
-    root.setProperty("--top-w", `${topW.toFixed(2)}px`);
     document.documentElement.classList.toggle("is-compact", compact);
   }
 
@@ -322,22 +321,6 @@
     pileEl.querySelectorAll(".card, .stock-empty, .stock-count").forEach((el) => el.remove());
   }
 
-  function updateAutocompleteButton() {
-    const allFaceUp = state.tableau.every((pile) =>
-      pile.every((card) => card.faceUp),
-    );
-    // Once every tableau card is face up the endgame solver can finish the
-    // game by itself (drawing through the stock when needed), so the manual
-    // button stays available as a retry if the automatic pass cannot finish.
-    const available =
-      !state.won &&
-      !state.autocompleting &&
-      allFaceUp &&
-      state.foundations.some((pile) => pile.length < 13);
-
-    autocompleteBtn.hidden = !available;
-  }
-
   function render(options = {}) {
     renderStock();
     renderWaste();
@@ -347,7 +330,6 @@
     movesEl.textContent = String(state.moves);
     updateBestDisplay();
     timerEl.textContent = formatTime(state.elapsed);
-    updateAutocompleteButton();
   }
 
   function renderStock() {
@@ -1227,9 +1209,8 @@
     if (!state.foundations.some((pile) => pile.length < 13)) return;
 
     if (autoCompleteTimer) window.clearTimeout(autoCompleteTimer);
-    // Hide the manual button while the automatic pass is queued, then give the
-    // last flip animation a moment to finish before taking over the table.
-    autocompleteBtn.hidden = true;
+    // Give the last flip animation a moment to finish before taking over the
+    // table automatically.
     setStatus("Every card is face up — finishing the table…");
     autoCompleteTimer = window.setTimeout(
       runAutoComplete,
@@ -1248,17 +1229,16 @@
       return;
     }
 
-    startAutocomplete({ automatic: true });
+    startAutocomplete();
   }
 
-  function startAutocomplete(options = {}) {
+  function startAutocomplete() {
     if (state.won || state.autocompleting) return;
     // The endgame solver assumes every tableau card is face up.
     if (hasHiddenTableauCards()) return;
 
     cleanupDrag();
     state.autocompleting = true;
-    updateAutocompleteButton();
     setStatus("Finding the quickest way home…");
 
     let solution = null;
@@ -1270,13 +1250,8 @@
 
     if (!solution || solution.length === 0) {
       state.autocompleting = false;
-      if (options.automatic) autoCompleteFailed = true;
-      updateAutocompleteButton();
-      if (options.automatic) {
-        setStatus("No automatic finish is available — keep playing.");
-      } else {
-        setStatus("No automatic moves are available.");
-      }
+      autoCompleteFailed = true;
+      setStatus("No automatic finish is available — keep playing.");
       return;
     }
 
@@ -1288,7 +1263,6 @@
 
       if (index >= solution.length) {
         state.autocompleting = false;
-        updateAutocompleteButton();
         checkWin();
         return;
       }
@@ -1412,7 +1386,6 @@
   function finishGame() {
     state.won = true;
     state.autocompleting = false;
-    autocompleteBtn.hidden = true;
     if (autoTimer) {
       window.clearTimeout(autoTimer);
       autoTimer = 0;
@@ -1573,7 +1546,6 @@
   });
 
   newGameBtn.addEventListener("click", newGame);
-  autocompleteBtn.addEventListener("click", startAutocomplete);
   overlayNewGameBtn.addEventListener("click", newGame);
 
   window.addEventListener("resize", () => {
