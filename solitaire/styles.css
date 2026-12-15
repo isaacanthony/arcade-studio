@@ -584,9 +584,10 @@ body.dragging * {
   display: block;
 }
 
-/* The completed foundation stacks sit behind the falling cards, so hide them
-   while their own cards are animating down the screen. */
-.app.is-waterfalling .foundation {
+/* The completed foundation stacks sit behind the falling cards, so hide their
+   cards while they animate down the screen. The empty ace slots underneath —
+   dashed outline and "A" glyph — stay visible. */
+.app.is-waterfalling .foundation > .card {
   visibility: hidden;
 }
 

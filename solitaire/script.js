@@ -17,8 +17,9 @@
   const PILE_COUNT = 7;
   const FOUNDATION_COUNT = 4;
   const AUTO_MOVE_MS = 120;
-  const AUTO_MAX_NODES = 60000;
-  const AUTO_MAX_DEPTH = 200;
+  const AUTO_MAX_NODES = 120000;
+  const AUTO_MAX_DEPTH = 1000;
+  const AUTO_MAX_RETRIES = 3;
 
   const appEl = document.getElementById("app");
   const topbarEl = document.querySelector(".topbar");
@@ -57,6 +58,8 @@
   let autoTimer = 0;
   let autoCompleteTimer = 0;
   let autoCompleteFailed = false;
+  let autoCompleteRetryHash = "";
+  let autoCompleteRetries = 0;
   let lastDragEnd = -1000;
   // Touch double-taps are detected from pointer events rather than relying on
   // the browser's native dblclick, which is unreliable for touch input.
@@ -77,6 +80,10 @@
       started: false,
       won: false,
       autocompleting: false,
+      // Set as soon as the last face-down card turns up, before the solver has
+      // run. It locks the table immediately instead of leaving a window where
+      // cards can still be moved.
+      autoPending: false,
       startTime: 0,
       elapsed: 0,
       timerId: null,
@@ -546,6 +553,8 @@
       autoCompleteTimer = 0;
     }
     autoCompleteFailed = false;
+    autoCompleteRetryHash = "";
+    autoCompleteRetries = 0;
 
     removeConfetti();
     waterfallEl.classList.remove("is-active");
@@ -561,7 +570,7 @@
   }
 
   function drawFromStock() {
-    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (state.won || isAutoFinishing() || !overlayEl.hidden) return;
 
     if (state.stock.length === 0) {
       if (state.waste.length === 0) return;
@@ -588,6 +597,7 @@
 
     startTimer();
     render();
+    maybeAutoComplete();
   }
 
   function canDrop(cards, source, target) {
@@ -663,7 +673,7 @@
      ---------------------------------------------------------- */
 
   function onPointerDown(event) {
-    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (state.won || isAutoFinishing() || !overlayEl.hidden) return;
     if (!event.isPrimary) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
@@ -883,7 +893,7 @@
   }
 
   function autoMoveCard(cardEl) {
-    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (state.won || isAutoFinishing() || !overlayEl.hidden) return;
     if (!cardEl || !tableEl.contains(cardEl)) return;
 
     const pileType = cardEl.dataset.pileType;
@@ -945,14 +955,15 @@
   }
 
   function solverHash(s) {
+    // Compact per-card code (suit initial + base-36 rank) keeps the visited
+    // set small enough that the node budget stays affordable in memory.
+    const code = (card) => `${card.suit[0]}${card.rank.toString(36)}`;
     const foundations = s.foundations
-      .map((pile) => (pile.length ? `${pile[0].suit}${pile.length}` : "-"))
+      .map((pile) => (pile.length ? `${pile[0].suit[0]}${pile.length.toString(36)}` : "-"))
       .join(",");
-    const tableau = s.tableau
-      .map((pile) => pile.map((card) => card.id).join("."))
-      .join("|");
-    const waste = s.waste.map((card) => card.id).join(".");
-    const stock = s.stock.map((card) => card.id).join(".");
+    const tableau = s.tableau.map((pile) => pile.map(code).join("")).join("|");
+    const waste = s.waste.map(code).join("");
+    const stock = s.stock.map(code).join("");
     return `${foundations}/${tableau}/${waste}/${stock}`;
   }
 
@@ -1084,6 +1095,7 @@
     const seen = new Set();
     const path = [];
     let nodes = 0;
+    let hitLimit = false;
 
     function isComplete(s) {
       return s.foundations.every((pile) => pile.length === 13);
@@ -1091,7 +1103,10 @@
 
     function search(s) {
       nodes += 1;
-      if (nodes > AUTO_MAX_NODES || path.length > AUTO_MAX_DEPTH) return false;
+      if (nodes > AUTO_MAX_NODES || path.length > AUTO_MAX_DEPTH) {
+        hitLimit = true;
+        return false;
+      }
       if (isComplete(s)) return true;
 
       const hash = solverHash(s);
@@ -1109,7 +1124,10 @@
       return false;
     }
 
-    return search(root) ? path.slice() : null;
+    if (search(root)) return { path: path.slice(), complete: true };
+    // `complete` means the whole search space was explored, so the table
+    // genuinely cannot be finished. Otherwise a limit stopped the search.
+    return { path: null, complete: !hitLimit };
   }
 
   function cardElementFor(card) {
@@ -1201,14 +1219,25 @@
     return state.tableau.some((pile) => pile.some((card) => !card.faceUp));
   }
 
+  function isAutoFinishing() {
+    return state.autocompleting || state.autoPending;
+  }
+
   function maybeAutoComplete() {
-    if (state.won || state.autocompleting || !overlayEl.hidden) return;
+    if (state.won || isAutoFinishing() || !overlayEl.hidden) return;
     if (autoCompleteFailed || hasHiddenTableauCards()) return;
 
     // Nothing left to finish (the win check handles a completed board).
     if (!state.foundations.some((pile) => pile.length < 13)) return;
 
-    if (autoCompleteTimer) window.clearTimeout(autoCompleteTimer);
+    // A previous attempt ran out of search budget for this exact position.
+    // Wait for the table to change before spending time on it again.
+    if (autoCompleteRetryHash && autoCompleteRetryHash === solverHash(state)) return;
+
+    // Lock the table the instant the last face-down card turns up. Without
+    // this the player can keep dragging cards during the delay below, and
+    // every extra move pushes the automatic finish further away.
+    state.autoPending = true;
     // Give the last flip animation a moment to finish before taking over the
     // table automatically.
     setStatus("Every card is face up — finishing the table…");
@@ -1220,14 +1249,13 @@
 
   function runAutoComplete() {
     autoCompleteTimer = 0;
+    state.autoPending = false;
     if (state.won || state.autocompleting || !overlayEl.hidden) return;
     if (autoCompleteFailed || hasHiddenTableauCards()) return;
 
-    // Let an in-progress gesture finish instead of yanking the card away.
-    if (drag) {
-      autoCompleteTimer = window.setTimeout(runAutoComplete, 250);
-      return;
-    }
+    // The table is locked, so no gesture should be live; cancel one anyway so
+    // nothing is left floating over the board.
+    if (drag) cancelDrag();
 
     startAutocomplete();
   }
@@ -1235,26 +1263,44 @@
   function startAutocomplete() {
     if (state.won || state.autocompleting) return;
     // The endgame solver assumes every tableau card is face up.
-    if (hasHiddenTableauCards()) return;
-
-    cleanupDrag();
-    state.autocompleting = true;
-    setStatus("Finding the quickest way home…");
-
-    let solution = null;
-    try {
-      solution = solveEndgame();
-    } catch (error) {
-      solution = null;
-    }
-
-    if (!solution || solution.length === 0) {
-      state.autocompleting = false;
-      autoCompleteFailed = true;
-      setStatus("No automatic finish is available — keep playing.");
+    if (hasHiddenTableauCards()) {
+      state.autoPending = false;
       return;
     }
 
+    cleanupDrag();
+    state.autoPending = false;
+    state.autocompleting = true;
+    setStatus("Finding the quickest way home…");
+
+    let result = null;
+    try {
+      result = solveEndgame();
+    } catch (error) {
+      result = null;
+    }
+
+    const solution = result && result.path;
+    if (!solution || solution.length === 0) {
+      state.autocompleting = false;
+      if (result && result.complete) {
+        // The search space was exhausted: this table cannot be finished.
+        autoCompleteFailed = true;
+        setStatus("No automatic finish is available — keep playing.");
+      } else if (autoCompleteRetries >= AUTO_MAX_RETRIES) {
+        autoCompleteFailed = true;
+        setStatus("Could not finish the table automatically — keep playing.");
+      } else {
+        // The solver hit its limits rather than proving the table lost, so
+        // let the player continue and try again once the table changes.
+        autoCompleteRetries += 1;
+        autoCompleteRetryHash = solverHash(state);
+        setStatus("Could not finish the table automatically — keep playing.");
+      }
+      return;
+    }
+
+    autoCompleteRetryHash = "";
     setStatus("Autocompleting the table.");
     let index = 0;
 
@@ -1386,6 +1432,7 @@
   function finishGame() {
     state.won = true;
     state.autocompleting = false;
+    state.autoPending = false;
     if (autoTimer) {
       window.clearTimeout(autoTimer);
       autoTimer = 0;
@@ -1434,14 +1481,19 @@
     layer.classList.add("is-active");
     appEl.classList.add("is-waterfalling");
 
-    const tableRect = tableEl.getBoundingClientRect();
     const vh = document.documentElement.clientHeight;
     const styles = getComputedStyle(document.documentElement);
     const cardW =
       parseFloat(styles.getPropertyValue("--t-card-w")) ||
       parseFloat(styles.getPropertyValue("--card-w")) ||
       80;
-    const startY = Math.max(0, tableRect.top - 40);
+    // Start the cascade on the ace row itself rather than the top of the
+    // screen, spread across the four foundation piles.
+    const firstAceRect = foundationEls[0].getBoundingClientRect();
+    const lastAceRect = foundationEls[foundationEls.length - 1].getBoundingClientRect();
+    const startY = firstAceRect.top;
+    const startLeft = firstAceRect.left;
+    const startSpan = Math.max(0, lastAceRect.left - startLeft);
     let maxEnd = 0;
 
     cards.forEach((card, index) => {
@@ -1451,7 +1503,7 @@
       layer.appendChild(el);
 
       const progress = cards.length > 1 ? index / (cards.length - 1) : 0;
-      const startX = tableRect.left + progress * tableRect.width;
+      const startX = startLeft + progress * startSpan;
       const delay = index * 16;
       const duration = 1800 + Math.random() * 700;
       const drift = (Math.random() * 2 - 1) * cardW * 1.6;
