@@ -10,17 +10,17 @@
   var SIZE = 6;
   var EXIT_ROW = 2;
 
-  // Curated puzzle database (Fogleman's "interesting" 6x6 boards, filtered to
-  // 10-20 move solutions). Each line is "<optimal moves> <36-cell layout>".
+  // Curated puzzle database (Fogleman's 6x6 boards, filtered to 15-45 move
+  // solutions). Each line is "<optimal moves> <36-cell layout>".
   var PUZZLE_FILE = "puzzles.txt";
-  // Twenty muted blue, slate, grey and black paint shades, ordered so
-  // neighbours in the cycle contrast in lightness and hue. Each board starts
-  // at a layout-derived offset so different games show different mixes.
+  // Twenty painted tones spanning pale blue to bluish black, ordered so
+  // consecutive cars sit at different points on the light/dark spectrum.
+  // Each board starts at a layout-derived offset so games show varied mixes.
   var CAR_SHADES = [
-    "blue-17", "blue-20", "blue-10", "blue-19", "blue-3", "blue-2",
-    "blue-7", "blue-16", "blue-18", "blue-14", "blue-5", "blue-12",
-    "blue", "blue-6", "blue-11", "blue-4", "blue-15", "blue-9",
-    "blue-8", "blue-13"
+    "tone-1", "tone-8", "tone-15", "tone-2", "tone-9", "tone-16",
+    "tone-3", "tone-10", "tone-17", "tone-4", "tone-11", "tone-18",
+    "tone-5", "tone-12", "tone-19", "tone-6", "tone-13", "tone-20",
+    "tone-7", "tone-14"
   ];
 
   var boardEl = document.getElementById("board");
@@ -252,14 +252,14 @@
   // the folder is opened straight from disk). The served site replaces this
   // pool with the 500-board database as soon as the file arrives.
   var FALLBACK_PUZZLES = [
-    "10 BBBCCoooDDDoooAAIoEEFFIooooHGGoooHoo",
-    "10 BBBCCooooHDDAAoHoooooHEEFFGGoIoooooI",
-    "11 BBBCCJFDDDIJFAAGIJFooGIooooHEEoooHoo",
-    "12 BBBJooCCCJooAAoJooHDDEEoHoIFFoHoIGGG",
-    "12 BBBooJKCCooJKGAAoJKGIooooHIDDEEHIoFFo",
-    "13 BBBFGHooEFGHAAEoGIoCCCoIoooooIoooDDo",
-    "13 BBBIooooHIooAAHoooCCHDDoEEFFJooGGoJo",
-    "14 BBBGoIooFGoIAAFoooEoFoCCEoooHoEDDoHo"
+    "15 BBBCCMDDDooMJAAooMJKEEFFJKLoGGHHLIII",
+    "16 BBBCCLHDDooLHAAoKoEEEoKoIJFFGGIJoooo",
+    "17 BBBFGHooDFGHAADooIooEooIooEoCCoooooo",
+    "18 BBBJLoooIJLoAAIKooHCCKDDHoEEoMFFGGGM",
+    "19 BBBCCoDDHoJoAAHIJoGoHIooGEEIoooFFooo",
+    "20 BBBHooooGHCCAAGooJFoGDDJFEEEIJooooIo",
+    "21 BBBCCKooDDoKoAAIJLEEEIJLooHIFFooHoGG",
+    "22 BBBCCoooHoooAAHoooGDDEEoGFFIJooooIJo"
   ];
 
   // Parse one "<moves> <36-cell layout>" line into fresh car objects.

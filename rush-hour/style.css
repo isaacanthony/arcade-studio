@@ -164,7 +164,7 @@ body {
   justify-content: center;
   gap: 14px;
   flex: 1;
-  padding-bottom: 5%;
+  padding-bottom: 10%;
 }
 
 .board {
@@ -283,27 +283,28 @@ body {
 .car { --c1: #9fb6c9; --c2: #64829c; --c3: #38526a; }
 .car.red { --c1: #f87171; --c2: #dc2626; --c3: #991b1b; }
 
-/* Muted blue/slate shades shared by sedans (2 cells) and trucks (3 cells) */
-.car.blue { --c1: #9fb6c9; --c2: #64829c; --c3: #38526a; }
-.car.blue-2 { --c1: #8ea9bf; --c2: #4f6f8b; --c3: #2b4459; }
-.car.blue-3 { --c1: #b3c4d3; --c2: #7890a6; --c3: #455d73; }
-.car.blue-4 { --c1: #97a7b7; --c2: #587086; --c3: #354a5f; }
-.car.blue-5 { --c1: #a2c0c4; --c2: #5f838a; --c3: #39575e; }
-.car.blue-6 { --c1: #a3b1cd; --c2: #64789b; --c3: #3f4c68; }
-.car.blue-7 { --c1: #c2d0d9; --c2: #8ea5b4; --c3: #5d7382; }
-.car.blue-8 { --c1: #b3bdc6; --c2: #727f8d; --c3: #48535e; }
-.car.blue-9 { --c1: #8ba4b8; --c2: #48647d; --c3: #263d51; }
-.car.blue-10 { --c1: #cfdde5; --c2: #9db6c4; --c3: #6a8494; }
-.car.blue-11 { --c1: #aab8d2; --c2: #6f83a8; --c3: #485a7c; }
-.car.blue-12 { --c1: #8fb4ba; --c2: #4a7079; --c3: #2b4a51; }
-.car.blue-13 { --c1: #9ba5b0; --c2: #5b6572; --c3: #363e47; }
-.car.blue-14 { --c1: #88a6c6; --c2: #44658f; --c3: #263f61; }
-.car.blue-15 { --c1: #a9c3da; --c2: #5f87a9; --c3: #37597a; }
-.car.blue-16 { --c1: #89a6c2; --c2: #41648a; --c3: #23405f; }
-.car.blue-17 { --c1: #d3d8dc; --c2: #a8afb5; --c3: #7d858c; }
-.car.blue-18 { --c1: #b6bbc0; --c2: #858b91; --c3: #5d6369; }
-.car.blue-19 { --c1: #7f858c; --c2: #4d5359; --c3: #30353a; }
-.car.blue-20 { --c1: #5c6167; --c2: #34393e; --c3: #1e2226; }
+/* Twenty painted tones, light to dark: pale blue, bluish grey, deep blue and
+   bluish black. No neutral grey and no pure black. */
+.car.tone-1 { --c1: #e4ebef; --c2: #c0ced9; --c3: #9aadbc; }
+.car.tone-2 { --c1: #dbe5eb; --c2: #b2c2d0; --c3: #8da0b1; }
+.car.tone-3 { --c1: #d1dce4; --c2: #a5b9c9; --c3: #8095a7; }
+.car.tone-4 { --c1: #cfdde5; --c2: #9db6c4; --c3: #6f8999; }
+.car.tone-5 { --c1: #c7d5df; --c2: #93aabb; --c3: #6b8092; }
+.car.tone-6 { --c1: #c2d0d9; --c2: #8ea5b4; --c3: #5d7382; }
+.car.tone-7 { --c1: #bac8d4; --c2: #8398aa; --c3: #5b7082; }
+.car.tone-8 { --c1: #b3c4d3; --c2: #7890a6; --c3: #455d73; }
+.car.tone-9 { --c1: #aebfd0; --c2: #71869c; --c3: #4a5f74; }
+.car.tone-10 { --c1: #a8bacd; --c2: #6b829a; --c3: #42586e; }
+.car.tone-11 { --c1: #9fb6c9; --c2: #64829c; --c3: #38526a; }
+.car.tone-12 { --c1: #aab8d2; --c2: #6f83a8; --c3: #485a7c; }
+.car.tone-13 { --c1: #a9c3da; --c2: #5f87a9; --c3: #37597a; }
+.car.tone-14 { --c1: #a3bcc7; --c2: #5b818f; --c3: #365a68; }
+.car.tone-15 { --c1: #97a7b7; --c2: #587086; --c3: #354a5f; }
+.car.tone-16 { --c1: #96a4b4; --c2: #566475; --c3: #333f4d; }
+.car.tone-17 { --c1: #8ea9bf; --c2: #4f6f8b; --c3: #2b4459; }
+.car.tone-18 { --c1: #8ba4b8; --c2: #48647d; --c3: #263d51; }
+.car.tone-19 { --c1: #89a6c2; --c2: #41648a; --c3: #23405f; }
+.car.tone-20 { --c1: #7b95ac; --c2: #3a4f64; --c3: #23384b; }
 
 .overlay {
   position: fixed;
