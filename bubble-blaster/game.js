@@ -20,6 +20,7 @@ const STATE = Object.freeze({
   SHOOTING: 'shooting',
   RESOLVING: 'resolving',
   DROPPING: 'dropping',
+  CASCADE: 'cascade',
   OVER: 'over'
 });
 
@@ -94,6 +95,8 @@ let scorePulse = 0;
 let pointerId = null;
 let lastTime = 0;
 let accumulator = 0;
+let cascadeRow = 0;
+let cascadeTimer = 0;
 
 let poppedBubbles = [];
 let fallingBubbles = [];
@@ -1123,19 +1126,66 @@ function buildAmbientBubbles() {
    ------------------------------------------------------------ */
 
 function checkGameOver() {
-  if (gameState === STATE.OVER || gameState === STATE.READY) return false;
+  if (gameState === STATE.OVER || gameState === STATE.READY || gameState === STATE.CASCADE) return false;
 
   for (let row = 0; row < rows.length; row += 1) {
     for (let col = 0; col < rows[row].cells.length; col += 1) {
       if (rows[row].cells[col] === null) continue;
       if (cellY(row, false) + layout.hexRadius >= layout.dangerY) {
-        endGame();
+        startCascade();
         return true;
       }
     }
   }
 
   return false;
+}
+
+function startCascade() {
+  gameState = STATE.CASCADE;
+  cascadeRow = rows.length - 1;
+  cascadeTimer = 0;
+  pointerId = null;
+  keys.left = false;
+  keys.right = false;
+  projectile = null;
+}
+
+function updateCascade(dt) {
+  cascadeTimer -= dt;
+
+  if (cascadeTimer <= 0) {
+    // Drop all bubbles in the current row
+    const row = rows[cascadeRow];
+    if (row) {
+      const bubbles = [];
+      for (let col = 0; col < row.cells.length; col += 1) {
+        if (row.cells[col] !== null) {
+          bubbles.push({
+            x: cellX(cascadeRow, col),
+            y: cellY(cascadeRow, false),
+            color: row.cells[col]
+          });
+          row.cells[col] = null;
+        }
+      }
+      if (bubbles.length > 0) {
+        dropBubbles(bubbles);
+      }
+    }
+
+    // Move to the next row up
+    cascadeRow -= 1;
+    cascadeTimer = 0.08; // Time between each row dropping
+
+    // If we've processed all rows, end the game
+    if (cascadeRow < 0) {
+      // Wait a moment for the last bubbles to fall, then show game over
+      if (fallingBubbles.length === 0) {
+        endGame();
+      }
+    }
+  }
 }
 
 function updateHud(animate) {
@@ -1169,6 +1219,8 @@ function startRun() {
   shotsSinceRow = 0;
   scorePulse = 0;
   pointerId = null;
+  cascadeRow = 0;
+  cascadeTimer = 0;
   keys.left = false;
   keys.right = false;
   aimAngle = -Math.PI / 2;
@@ -1429,6 +1481,12 @@ function update(dt) {
 
     const progress = 1 - dropTimer / ROW_DROP_TIME;
     rowDrop = -layout.rowH * (1 - easeOutCubic(progress));
+    return;
+  }
+
+  if (gameState === STATE.CASCADE) {
+    updateCascade(dt);
+    return;
   }
 }
 
@@ -1503,6 +1561,36 @@ function drawBottomZone() {
   ctx.save();
   ctx.fillStyle = gradient;
   ctx.fillRect(layout.playX, top, layout.playW, height);
+  ctx.restore();
+}
+
+function drawDangerMarkers() {
+  const y = layout.dangerY;
+  const r = layout.radius;
+  const lineColor = 'rgba(206, 193, 255, 0.25)';
+  const lineWidth = Math.max(1.6, r * 0.1);
+
+  // Two lines on either side that don't connect — a gap in the middle.
+  const leftEnd = layout.playX + layout.playW * 0.27;
+  const rightStart = layout.playX + layout.playW * 0.73;
+
+  ctx.save();
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(206, 193, 255, 0.4)';
+  ctx.shadowBlur = 6;
+
+  ctx.beginPath();
+  ctx.moveTo(layout.playX, y);
+  ctx.lineTo(leftEnd, y);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(rightStart, y);
+  ctx.lineTo(layout.playX + layout.playW, y);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -1695,6 +1783,7 @@ function render() {
   drawAmbient();
   drawField();
   drawBottomZone();
+  drawDangerMarkers();
   drawAimPath();
   drawGrid();
   drawEffects();

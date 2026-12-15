@@ -170,34 +170,29 @@ button {
   line-height: 0.94;
   background: linear-gradient(
     105deg,
-    #8ee7ff 0%,
-    #2fa8e8 16%,
-    #c9f3ff 31%,
-    #ffffff 40%,
-    #7fd8f7 52%,
-    #148bd0 68%,
-    #67e8f9 84%,
-    #b7f1ff 100%
+    #a5e8ff 0%,
+    #7dd3f0 35%,
+    #b8ecff 65%,
+    #8fd9f5 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.3));
+  filter: drop-shadow(0 4px 14px rgba(56, 189, 248, 0.22));
 }
 
 .title--danger {
   margin-bottom: 20px;
   background: linear-gradient(
     105deg,
-    #9ff0ff 0%,
-    #38bdf8 30%,
-    #e8fbff 46%,
-    #0ea5e9 68%,
-    #7dd3fc 88%
+    #b5f0ff 0%,
+    #8dd9f5 35%,
+    #a8e8ff 65%,
+    #7dd3f0 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 6px 22px rgba(56, 189, 248, 0.34));
+  filter: drop-shadow(0 4px 14px rgba(56, 189, 248, 0.22));
 }
 
 /* Start screen bubble row */
@@ -279,14 +274,12 @@ button {
 
 .btn--primary {
   color: #06283f;
-  background:
-    radial-gradient(ellipse at 28% 0%, rgba(255, 255, 255, 0.85), transparent 52%),
-    linear-gradient(160deg, #d9f6ff 0%, #8ddcf8 26%, #38bdf8 52%, #0ea5e9 78%, #0369a1 100%);
-  border: 1px solid rgba(224, 247, 255, 0.6);
+  background: radial-gradient(circle at 50% 50%, #b8e8f5 0%, #8fd4ed 35%, #4da8d4 70%, #2a8fc4 100%);
+  border: none;
   box-shadow:
-    0 12px 30px rgba(14, 165, 233, 0.32),
-    inset 0 2px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -4px 10px rgba(3, 105, 161, 0.35);
+    0 8px 20px rgba(14, 165, 233, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -2px 6px rgba(3, 105, 161, 0.22);
 }
 
 .btn--primary:hover {
