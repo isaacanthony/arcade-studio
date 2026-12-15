@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a170c" />
+  <title>Rush Hour</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="moves-display">
+        <span class="moves-label">Moves</span>
+        <span class="moves-value" id="moves">0</span>
+      </div>
+      <div class="top-buttons">
+        <button id="reset-btn" class="top-btn" type="button">Reset</button>
+        <button id="new-game-btn" class="top-btn" type="button">New Game</button>
+      </div>
+    </div>
+
+    <main class="game">
+      <div id="board" class="board" role="grid" aria-label="Rush Hour traffic grid"></div>
+    </main>
+  </div>
+
+  <div id="win-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="overlay-card">
+      <h2 id="win-title" class="overlay-title">
+        <span class="overlay-emoji" aria-hidden="true">🎉</span>
+        <span>Traffic Cleared!</span>
+      </h2>
+      <div class="result-list">
+        <div class="result-row result-row-split">
+          <div class="result-item">
+            <span>Moves</span>
+            <strong id="win-moves">0</strong>
+          </div>
+          <div class="result-item">
+            <span>Best</span>
+            <strong id="win-best">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <figure class="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button id="play-again-btn" class="primary-btn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
