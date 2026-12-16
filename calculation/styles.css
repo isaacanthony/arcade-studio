@@ -306,7 +306,7 @@ button {
   line-height: 1.1;
 }
 
-.stat-time {
+.stat-score {
   color: var(--gold-bright);
 }
 
@@ -789,22 +789,6 @@ body.dragging * {
 }
 
 .record[hidden] {
-  display: none;
-}
-
-.overlay-note {
-  margin: -0.2rem 0 1.1rem;
-  padding: 0.65rem 0.8rem;
-  border: 1px solid rgba(232, 199, 122, 0.15);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.2);
-  color: rgba(244, 236, 217, 0.82);
-  font-size: 0.78rem;
-  line-height: 1.45;
-  text-align: left;
-}
-
-.overlay-note[hidden] {
   display: none;
 }
 

@@ -8,14 +8,14 @@
     { key: "clubs", symbol: "♣", color: "black" },
   ];
   const RANK_LABELS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-  const BEST_KEY = "calculation.best-time";
+  const BEST_KEY = "calculation.best-score";
   const HISTORY_KEY = "calculation.score-history";
   const HISTORY_LIMIT = 200;
   const CHART_MAX_BUCKETS = 8;
-  const MIN_BUCKET_MS = 1000;
   const WASTE_PILE_COUNT = 4;
   const FOUNDATION_COUNT = 4;
   const FOUNDATION_SIZE = 13;
+  const TOTAL_CARDS = FOUNDATION_COUNT * FOUNDATION_SIZE;
 
   // Each foundation starts with rank (index + 1) and steps upward by that
   // amount, wrapping around after King. Every sequence is a permutation of
@@ -39,7 +39,7 @@
   const foundationEls = Array.from(document.querySelectorAll('[data-drop="foundation"]'));
   const foundationPreviewEls = Array.from(document.querySelectorAll(".foundation-preview"));
   const wastePileEls = Array.from(document.querySelectorAll('[data-drop="waste"]'));
-  const timerEl = document.getElementById("timer");
+  const scoreEl = document.getElementById("score");
   const movesEl = document.getElementById("moves");
   const bestEl = document.getElementById("best");
   const statusEl = document.getElementById("status");
@@ -54,7 +54,6 @@
   const scoreChartEl = document.getElementById("score-chart");
   const scoreChartGamesEl = document.getElementById("score-chart-games");
   const scoreChartPlotEl = document.getElementById("score-chart-plot");
-  const overlayNoteEl = document.getElementById("overlay-note");
   const newGameBtn = document.getElementById("new-game");
   const overlayNewGameBtn = document.getElementById("overlay-new-game");
   const waterfallEl = document.getElementById("waterfall");
@@ -64,11 +63,11 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   let state = createEmptyState();
-  let bestTime = loadBestTime();
+  let bestScore = loadBestScore();
   let scoreHistory = loadScoreHistory();
-  if (!scoreHistory.length && bestTime !== null) {
+  if (!scoreHistory.length && bestScore !== null) {
     // Preserve the known best result as the first point in the distribution.
-    scoreHistory = [Math.round(bestTime)];
+    scoreHistory = [bestScore];
   }
   let drag = null;
   let waterfallTimeout = 0;
@@ -91,12 +90,8 @@
       stock: [],
       drawn: null,
       moves: 0,
-      started: false,
       won: false,
       lost: false,
-      startTime: 0,
-      elapsed: 0,
-      timerId: null,
     };
   }
 
@@ -147,25 +142,26 @@
     return `${RANK_LABELS[card.rank]} of ${card.suit}`;
   }
 
-  function formatTime(milliseconds) {
-    const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  function formatScore(score) {
+    return String(score);
   }
 
-  function loadBestTime() {
+  function isValidScore(value) {
+    return Number.isInteger(value) && value > 0 && value <= TOTAL_CARDS;
+  }
+
+  function loadBestScore() {
     try {
       const saved = Number(localStorage.getItem(BEST_KEY));
-      return Number.isFinite(saved) && saved > 0 ? saved : null;
+      return isValidScore(saved) ? saved : null;
     } catch (error) {
       return null;
     }
   }
 
-  function saveBestTime(milliseconds) {
+  function saveBestScore(score) {
     try {
-      localStorage.setItem(BEST_KEY, String(milliseconds));
+      localStorage.setItem(BEST_KEY, String(score));
     } catch (error) {
       // Storage can be unavailable; the game still works for this session.
     }
@@ -178,8 +174,7 @@
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
       return parsed
-        .filter((value) => Number.isFinite(value) && value > 0)
-        .map((value) => Math.round(value))
+        .filter((value) => Number.isInteger(value) && isValidScore(value))
         .slice(-HISTORY_LIMIT);
     } catch (error) {
       return [];
@@ -195,7 +190,7 @@
   }
 
   function recordScore(score) {
-    scoreHistory.push(Math.round(score));
+    scoreHistory.push(score);
     if (scoreHistory.length > HISTORY_LIMIT) {
       scoreHistory = scoreHistory.slice(-HISTORY_LIMIT);
     }
@@ -206,8 +201,16 @@
     statusEl.textContent = message;
   }
 
+  function cardsPlaced() {
+    return state.foundations.reduce((sum, pile) => sum + pile.length, 0);
+  }
+
+  function updateScoreDisplay() {
+    scoreEl.textContent = formatScore(cardsPlaced());
+  }
+
   function updateBestDisplay() {
-    bestEl.textContent = bestTime === null ? "—" : formatTime(bestTime);
+    bestEl.textContent = bestScore === null ? "—" : formatScore(bestScore);
   }
 
   function updateSizing() {
@@ -262,35 +265,6 @@
   }
 
   /* ----------------------------------------------------------
-     Timer
-     ---------------------------------------------------------- */
-
-  function startTimer() {
-    if (state.started || state.won || state.lost) return;
-    state.started = true;
-    state.startTime = performance.now() - state.elapsed;
-    state.timerId = window.setInterval(updateTimer, 100);
-    updateTimer();
-  }
-
-  function updateTimer() {
-    if (!state.started || state.won || state.lost) return;
-    state.elapsed = performance.now() - state.startTime;
-    timerEl.textContent = formatTime(state.elapsed);
-  }
-
-  function stopTimer() {
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
-    }
-    if (state.started) {
-      state.elapsed = performance.now() - state.startTime;
-    }
-    timerEl.textContent = formatTime(state.elapsed);
-  }
-
-  /* ----------------------------------------------------------
      Rendering
      ---------------------------------------------------------- */
 
@@ -339,8 +313,8 @@
     renderWaste();
     layoutWaste();
     movesEl.textContent = String(state.moves);
+    updateScoreDisplay();
     updateBestDisplay();
-    timerEl.textContent = formatTime(state.elapsed);
   }
 
   function renderStock() {
@@ -538,10 +512,6 @@
 
   function newGame() {
     cancelDrag();
-    if (state.timerId) {
-      window.clearInterval(state.timerId);
-      state.timerId = null;
-    }
     if (waterfallTimeout) {
       window.clearTimeout(waterfallTimeout);
       waterfallTimeout = 0;
@@ -559,7 +529,6 @@
     rulesOverlayEl.hidden = true;
     appEl.inert = false;
     recordMessageEl.hidden = true;
-    overlayNoteEl.hidden = true;
     scoreChartEl.hidden = false;
 
     deal();
@@ -642,7 +611,6 @@
     card.justDealt = true;
     state.drawn = card;
     state.moves += 1;
-    startTimer();
     render();
 
     const fits = findFoundationForCard(card) !== -1;
@@ -706,7 +674,6 @@
     }
 
     state.moves += 1;
-    startTimer();
     render();
     checkGameState();
     return true;
@@ -1020,13 +987,9 @@
   }
 
   function chooseBucketSize(min, max) {
-    const span = Math.max(MIN_BUCKET_MS, max - min);
+    const span = Math.max(1, max - min);
     const target = span / Math.max(1, CHART_MAX_BUCKETS - 1);
-    const magnitude = 10 ** Math.floor(Math.log10(target));
-    const candidates = [1, 2, 5, 10]
-      .map((multiple) => Math.max(MIN_BUCKET_MS, multiple * magnitude))
-      .filter((step, index, list) => list.indexOf(step) === index)
-      .sort((a, b) => a - b);
+    const candidates = [1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 17, 26, 52];
 
     for (const step of candidates) {
       if (step >= target && bucketCountFor(min, max, step) <= CHART_MAX_BUCKETS) {
@@ -1040,6 +1003,11 @@
       step *= 2;
     }
     return step;
+  }
+
+  function bucketRangeLabel(bucket, step) {
+    const end = Math.min(TOTAL_CARDS, bucket + step - 1);
+    return bucket === end ? String(bucket) : `${bucket}–${end}`;
   }
 
   function renderScoreDistribution(currentScore) {
@@ -1075,6 +1043,7 @@
     for (let bucket = first; bucket <= last; bucket += step) {
       const count = counts.get(bucket) || 0;
       const percent = Math.round((count / total) * 100);
+      const range = bucketRangeLabel(bucket, step);
 
       const column = document.createElement("div");
       column.className = "chart-col";
@@ -1082,7 +1051,7 @@
 
       const barArea = document.createElement("div");
       barArea.className = "chart-bar-area";
-      barArea.title = `${formatTime(bucket)}–${formatTime(bucket + step)}: ${count} game${count === 1 ? "" : "s"} (${percent}%)`;
+      barArea.title = `${range} cards: ${count} game${count === 1 ? "" : "s"} (${percent}%)`;
 
       if (count > 0) {
         const bar = document.createElement("div");
@@ -1095,16 +1064,14 @@
         bar.appendChild(label);
 
         barArea.appendChild(bar);
-        summary.push(
-          `${formatTime(bucket)} to ${formatTime(bucket + step)}: ${count} (${percent}%)`,
-        );
+        summary.push(`${range} cards: ${count} (${percent}%)`);
       }
 
       column.appendChild(barArea);
 
       const tick = document.createElement("span");
       tick.className = "chart-tick";
-      tick.textContent = formatTime(bucket);
+      tick.textContent = range;
       column.appendChild(tick);
 
       scoreChartPlotEl.appendChild(column);
@@ -1116,38 +1083,46 @@
     );
   }
 
+  function finalizeScore() {
+    const score = cardsPlaced();
+    const previousBest = bestScore;
+    const isNewBest = previousBest === null || score > previousBest;
+
+    if (isNewBest) {
+      bestScore = score;
+      saveBestScore(score);
+      updateBestDisplay();
+    }
+
+    recordScore(score);
+    renderScoreDistribution(score);
+    updateScoreDisplay();
+
+    return { score, isNewBest };
+  }
+
   function finishGame() {
     state.won = true;
     if (waterfallTimeout) {
       window.clearTimeout(waterfallTimeout);
       waterfallTimeout = 0;
     }
-    stopTimer();
 
-    const score = Math.round(state.elapsed);
-    const previousBest = bestTime;
-    const isNewBest = previousBest === null || score < previousBest;
-    const showConfetti = isNewBest && previousBest !== null;
-
-    if (isNewBest) {
-      bestTime = score;
-      saveBestTime(score);
-      updateBestDisplay();
-    }
-
-    recordScore(score);
-    renderScoreDistribution(score);
+    const { score, isNewBest } = finalizeScore();
+    const showConfetti = isNewBest || score === TOTAL_CARDS;
 
     overlayEyebrowEl.textContent = "Table cleared";
     overlayTitleEl.textContent = "You Win";
-    finalScoreLabelEl.textContent = "Time";
+    finalScoreLabelEl.textContent = "Score";
     finalBestLabelEl.textContent = "Best";
-    finalScoreEl.textContent = formatTime(score);
-    finalBestEl.textContent = bestTime === null ? "—" : formatTime(bestTime);
+    finalScoreEl.textContent = formatScore(score);
+    finalBestEl.textContent = formatScore(bestScore);
+    recordMessageEl.textContent = isNewBest
+      ? "New best score"
+      : "All 52 cards placed";
     recordMessageEl.hidden = !showConfetti;
     scoreChartEl.hidden = false;
-    overlayNoteEl.hidden = true;
-    setStatus(`You win! Your time is ${formatTime(score)}.`);
+    setStatus(`You win! You placed all ${TOTAL_CARDS} cards.`);
 
     cleanupDrag();
 
@@ -1164,30 +1139,28 @@
   function finishStuck() {
     if (state.won || state.lost) return;
     state.lost = true;
-    stopTimer();
     cleanupDrag();
 
-    const placed = state.foundations.reduce((sum, pile) => sum + pile.length, 0);
-    const remaining = 52 - placed;
+    const { score, isNewBest } = finalizeScore();
+    const showConfetti = isNewBest;
 
     overlayEyebrowEl.textContent = "Out of moves";
-    overlayTitleEl.textContent = "Stuck";
-    finalScoreLabelEl.textContent = "Time";
-    finalBestLabelEl.textContent = "Cards placed";
-    finalScoreEl.textContent = formatTime(state.elapsed);
-    finalBestEl.textContent = `${placed} / 52`;
-    recordMessageEl.hidden = true;
-    scoreChartEl.hidden = true;
-    overlayNoteEl.textContent =
-      `The stock pile is empty and none of the top waste cards fits a foundation. ` +
-      `${remaining} card${remaining === 1 ? "" : "s"} left off the foundations.`;
-    overlayNoteEl.hidden = false;
-    setStatus("No moves left. The game is stuck.");
+    overlayTitleEl.textContent = "Game Over";
+    finalScoreLabelEl.textContent = "Score";
+    finalBestLabelEl.textContent = "Best";
+    finalScoreEl.textContent = formatScore(score);
+    finalBestEl.textContent = formatScore(bestScore);
+    recordMessageEl.textContent = "New best score";
+    recordMessageEl.hidden = !isNewBest;
+    scoreChartEl.hidden = false;
+    setStatus(
+      `No moves left. You placed ${score} of ${TOTAL_CARDS} cards. Game over.`,
+    );
 
     // Let the final move settle before the overlay covers the table.
     stuckTimeout = window.setTimeout(() => {
       stuckTimeout = 0;
-      if (state.lost && !state.won) showGameOver(false);
+      if (state.lost && !state.won) showGameOver(showConfetti);
     }, 1000);
   }
 

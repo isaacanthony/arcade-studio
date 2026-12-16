@@ -13,8 +13,8 @@
     <header class="topbar">
       <div class="topbar-stats">
         <div class="stat">
-          <span class="stat-label">Time</span>
-          <strong class="stat-value stat-time" id="timer">0:00</strong>
+          <span class="stat-label">Score</span>
+          <strong class="stat-value stat-score" id="score">4</strong>
         </div>
         <div class="stat stat-moves">
           <span class="stat-label">Moves</span>
@@ -93,8 +93,8 @@
       <h2 id="overlay-title">You Win</h2>
       <div class="score-row">
         <div class="score-item">
-          <span id="final-score-label">Time</span>
-          <strong id="final-score">0:00</strong>
+          <span id="final-score-label">Score</span>
+          <strong id="final-score">0</strong>
         </div>
         <div class="score-divider" aria-hidden="true"></div>
         <div class="score-item">
@@ -102,7 +102,7 @@
           <strong id="final-best">—</strong>
         </div>
       </div>
-      <p class="record" id="record-message" hidden>Fastest time yet</p>
+      <p class="record" id="record-message" hidden>New best score</p>
 
       <figure class="score-chart" id="score-chart">
         <figcaption class="score-chart-head">
@@ -117,8 +117,6 @@
         ></div>
       </figure>
 
-      <p class="overlay-note" id="overlay-note" hidden></p>
-
       <button class="overlay-btn" id="overlay-new-game" type="button">New Game</button>
     </div>
   </div>
@@ -128,7 +126,7 @@
       <p class="overlay-eyebrow">How to play</p>
       <h2 id="rules-title">Calculation</h2>
       <ul class="rules-list">
-        <li><strong>Goal.</strong> Get all 52 cards onto the four foundations, with every foundation ending in a King.</li>
+        <li><strong>Goal.</strong> Get all 52 cards onto the four foundations, with every foundation ending in a King. Your <strong>score</strong> is the number of cards on the foundations out of 52; your best score is saved.</li>
         <li><strong>Setup.</strong> The foundations start with A, 2, 3, and 4. The remaining 48 cards form the face-down stock. The four waste piles start empty.</li>
         <li><strong>Counting.</strong> Suits do not matter. Build each foundation by its own step, wrapping around after King (A = 1, J = 11, Q = 12, K = 13):
           <span class="rule-seq rule-block">+1 · A 2 3 4 5 6 7 8 9 10 J Q K</span>
