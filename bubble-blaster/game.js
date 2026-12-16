@@ -38,7 +38,7 @@ const BUBBLE_HIT_FACTOR = 1.82;
 const GLANCING_CLEARANCE = 1.02;
 const RESOLVE_DELAY = 0.55;
 const ROW_DROP_TIME = 0.34;
-const SHOTS_PER_ROW = 1;
+const SHOTS_PER_ROW = 2;
 const HISTORY_LIMIT = 200;
 const BEST_KEY = 'bubble-blaster-best';
 const HISTORY_KEY = 'bubble-blaster-score-history';
@@ -1825,9 +1825,9 @@ function render() {
   drawBottomZone();
   drawDangerMarkers();
   drawAimPath();
-  drawGrid();
   drawEffects();
   drawProjectile();
+  drawGrid();
   drawBlaster();
   drawHud();
 }
