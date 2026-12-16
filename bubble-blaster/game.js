@@ -34,9 +34,11 @@ const MAX_PLAY_WIDTH = 620;
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.1;
 const MIN_AIM = 0.26;
+const BUBBLE_HIT_FACTOR = 1.82;
+const GLANCING_CLEARANCE = 1.02;
 const RESOLVE_DELAY = 0.55;
 const ROW_DROP_TIME = 0.34;
-const SHOTS_PER_ROW = 2;
+const SHOTS_PER_ROW = 1;
 const HISTORY_LIMIT = 200;
 const BEST_KEY = 'bubble-blaster-best';
 const HISTORY_KEY = 'bubble-blaster-score-history';
@@ -815,9 +817,10 @@ function updateAimFromPointer(event) {
   setAimAngle(Math.atan2(dy, dx));
 }
 
-function projectileHitsBubble(x, y) {
-  const hitDistance = layout.radius * 1.82;
+function collectBubbleContacts(x, y) {
+  const hitDistance = layout.radius * BUBBLE_HIT_FACTOR;
   const hitDistance2 = hitDistance * hitDistance;
+  const contacts = [];
 
   for (let row = 0; row < rows.length; row += 1) {
     const centerY = cellY(row, false);
@@ -828,8 +831,32 @@ function projectileHitsBubble(x, y) {
       if (currentRow.cells[col] === null) continue;
       const dx = x - cellX(row, col);
       const dy = y - centerY;
-      if (dx * dx + dy * dy <= hitDistance2) return true;
+      if (dx * dx + dy * dy <= hitDistance2) {
+        contacts.push({ x: cellX(row, col), y: centerY });
+      }
     }
+  }
+
+  return contacts;
+}
+
+// A bubble only stops the shot when the trajectory actually runs through it.
+// Bubbles that are merely grazed at the side let the shot continue straight,
+// which also lets it slide between two bubbles flanking a narrow alley.
+function projectileHitsBubble(x, y, dx, dy) {
+  const contacts = collectBubbleContacts(x, y);
+  if (!contacts.length) return false;
+
+  const speed = Math.hypot(dx, dy);
+  if (speed <= 0) return true;
+
+  const ux = dx / speed;
+  const uy = dy / speed;
+  const minLateral = layout.radius * GLANCING_CLEARANCE;
+
+  for (const contact of contacts) {
+    const lateral = ux * (contact.y - y) - uy * (contact.x - x);
+    if (Math.abs(lateral) < minLateral) return true;
   }
 
   return false;
@@ -893,7 +920,7 @@ function updateProjectile(dt) {
       return;
     }
 
-    if (projectileHitsBubble(shot.x, shot.y)) {
+    if (projectileHitsBubble(shot.x, shot.y, shot.dx, shot.dy)) {
       attachProjectile();
       return;
     }
@@ -938,7 +965,11 @@ function attachProjectile() {
     announce(`Popped ${total} bubble${total === 1 ? '' : 's'}.`);
   }
 
-  checkGameOver();
+  if (!checkGameOver() && shotsSinceRow >= SHOTS_PER_ROW && reachesDanger(1)) {
+    shotsSinceRow = 0;
+    aimDirty = true;
+    addNewRow();
+  }
 }
 
 /* ------------------------------------------------------------
@@ -980,7 +1011,7 @@ function computeAimPath() {
       break;
     }
 
-    if (projectileHitsBubble(x, y)) {
+    if (projectileHitsBubble(x, y, dx, dy)) {
       points.push({ x, y });
       break;
     }
@@ -1125,17 +1156,24 @@ function buildAmbientBubbles() {
    Game over / lifecycle
    ------------------------------------------------------------ */
 
-function checkGameOver() {
-  if (gameState === STATE.OVER || gameState === STATE.READY || gameState === STATE.CASCADE) return false;
-
+function reachesDanger(rowShift = 0) {
   for (let row = 0; row < rows.length; row += 1) {
     for (let col = 0; col < rows[row].cells.length; col += 1) {
       if (rows[row].cells[col] === null) continue;
-      if (cellY(row, false) + layout.hexRadius >= layout.dangerY) {
-        startCascade();
+      if (cellY(row + rowShift, false) + layout.hexRadius >= layout.dangerY) {
         return true;
       }
     }
+  }
+  return false;
+}
+
+function checkGameOver() {
+  if (gameState === STATE.OVER || gameState === STATE.READY || gameState === STATE.CASCADE) return false;
+
+  if (reachesDanger()) {
+    startCascade();
+    return true;
   }
 
   return false;
@@ -1145,6 +1183,8 @@ function startCascade() {
   gameState = STATE.CASCADE;
   cascadeRow = rows.length - 1;
   cascadeTimer = 0;
+  rowDrop = 0;
+  dropTimer = 0;
   pointerId = null;
   keys.left = false;
   keys.right = false;
@@ -1176,7 +1216,7 @@ function updateCascade(dt) {
 
     // Move to the next row up
     cascadeRow -= 1;
-    cascadeTimer = 0.08; // Time between each row dropping
+    cascadeTimer = 0.03; // Time between each row dropping
 
     // If we've processed all rows, end the game
     if (cascadeRow < 0) {
