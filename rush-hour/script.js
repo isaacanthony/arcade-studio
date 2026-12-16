@@ -454,10 +454,11 @@
       // Raised cabin block.
       '<rect x="40" y="17" width="120" height="66" rx="14" fill="var(--c2)" stroke="#2a1d13" stroke-opacity="0.6" stroke-width="2"/>',
       // Painted windows: flat, matte, no glass shine. Rear pane a touch darker.
+      // The front pane is 20% wider, growing inward so its outer edge stays put.
       '<rect x="42.1" y="22" width="41.8" height="56" rx="9" fill="#b9cdd7" stroke="#2a1d13" stroke-opacity="0.55" stroke-width="1.5"/>',
-      '<rect x="116.1" y="22" width="41.8" height="56" rx="9" fill="#cfe0e7" stroke="#2a1d13" stroke-opacity="0.55" stroke-width="1.5"/>',
-      // Painted grille and wooden side mirrors.
-      '<rect x="188" y="36" width="6" height="28" rx="2" fill="#2a1f16" opacity="0.55"/>',
+      '<rect x="107.74" y="22" width="50.16" height="56" rx="9" fill="#cfe0e7" stroke="#2a1d13" stroke-opacity="0.55" stroke-width="1.5"/>',
+      // Painted front grille/plate, muted 10% + 10%, and wooden side mirrors.
+      '<rect x="188" y="36" width="6" height="28" rx="2" fill="#ccc2a9"/>',
       '<rect x="126" y="2" width="18" height="7" rx="3.5" fill="var(--c3)"/>',
       '<rect x="126" y="91" width="18" height="7" rx="3.5" fill="var(--c3)"/>'
     ].join("");
@@ -498,7 +499,8 @@
       '<rect x="208" y="10" width="78" height="80" rx="14" fill="var(--c3)" stroke="#2a1d13" stroke-opacity="0.6" stroke-width="2"/>',
       '<rect x="214" y="16" width="21" height="68" rx="8" fill="var(--c2)"/>',
       '<rect x="237" y="17.5" width="33" height="65" rx="8" fill="#cfe0e7" stroke="#2a1d13" stroke-opacity="0.55" stroke-width="1.5"/>',
-      '<rect x="288" y="34" width="6" height="32" rx="2" fill="#2a1f16" opacity="0.5"/>',
+      // Front grille/plate muted 10% + 10%, matching the sedans.
+      '<rect x="288" y="34" width="6" height="32" rx="2" fill="#ccc2a9"/>',
       // Painted cab roof marker lights.
       '<g fill="#f2e3b3">',
       '<rect x="214" y="12" width="6" height="3" rx="1.5"/>',
