@@ -146,6 +146,10 @@
     return String(score);
   }
 
+  function formatScoreOutOf(score) {
+    return `${score}/${TOTAL_CARDS}`;
+  }
+
   function isValidScore(value) {
     return Number.isInteger(value) && value > 0 && value <= TOTAL_CARDS;
   }
@@ -237,7 +241,7 @@
       ? parseFloat(getComputedStyle(drawRowEl).marginBottom) || 0
       : 0;
     // Reserve room for the next-card previews above the foundations.
-    const previewReserve = 24;
+    const previewReserve = 32;
     const available = Math.max(
       0,
       vh - topbarBottom - tablePadY - drawMarginBottom - previewReserve - 2,
@@ -1115,8 +1119,8 @@
     overlayTitleEl.textContent = "You Win";
     finalScoreLabelEl.textContent = "Score";
     finalBestLabelEl.textContent = "Best";
-    finalScoreEl.textContent = formatScore(score);
-    finalBestEl.textContent = formatScore(bestScore);
+    finalScoreEl.textContent = formatScoreOutOf(score);
+    finalBestEl.textContent = formatScoreOutOf(bestScore);
     recordMessageEl.textContent = isNewBest
       ? "New best score"
       : "All 52 cards placed";
@@ -1148,8 +1152,8 @@
     overlayTitleEl.textContent = "Game Over";
     finalScoreLabelEl.textContent = "Score";
     finalBestLabelEl.textContent = "Best";
-    finalScoreEl.textContent = formatScore(score);
-    finalBestEl.textContent = formatScore(bestScore);
+    finalScoreEl.textContent = formatScoreOutOf(score);
+    finalBestEl.textContent = formatScoreOutOf(bestScore);
     recordMessageEl.textContent = "New best score";
     recordMessageEl.hidden = !isNewBest;
     scoreChartEl.hidden = false;
