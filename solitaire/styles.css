@@ -763,6 +763,14 @@ body.dragging * {
   overflow: hidden;
 }
 
+.score-chart-plot.is-dense {
+  gap: 2px;
+}
+
+.score-chart-plot.is-dense .chart-bar-label {
+  display: none;
+}
+
 .chart-col {
   position: relative;
   display: flex;

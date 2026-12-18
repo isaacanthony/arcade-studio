@@ -11,7 +11,8 @@
   const BEST_KEY = "solitaire.best-time";
   const HISTORY_KEY = "solitaire.score-history";
   const HISTORY_LIMIT = 200;
-  const CHART_MAX_BUCKETS = 8;
+  const CHART_MAX_BUCKETS = 16;
+  const CHART_MAX_TICKS = 7;
   const MIN_BUCKET_MS = 1000;
   const DRAW_COUNT = 1;
   const PILE_COUNT = 7;
@@ -1384,6 +1385,10 @@
     const peak = Math.max(1, ...counts.values());
     const total = scores.length;
     const summary = [];
+    const bucketTotal = Math.round((last - first) / step) + 1;
+    const tickStride = Math.ceil(bucketTotal / CHART_MAX_TICKS);
+    let bucketIndex = 0;
+    scoreChartPlotEl.classList.toggle("is-dense", bucketTotal > 10);
 
     for (let bucket = first; bucket <= last; bucket += step) {
       const count = counts.get(bucket) || 0;
@@ -1415,12 +1420,25 @@
 
       column.appendChild(barArea);
 
-      const tick = document.createElement("span");
-      tick.className = "chart-tick";
-      tick.textContent = formatTime(bucket);
-      column.appendChild(tick);
+      // Thin out x-axis labels on crowded plots so they never overflow the
+      // chart; keep labels on the first and last buckets for context.
+      const isLast = bucketIndex === bucketTotal - 1;
+      const showTick =
+        bucketIndex === 0 ||
+        isLast ||
+        (tickStride === 1
+          ? true
+          : bucketIndex % tickStride === 0 &&
+            bucketTotal - 1 - bucketIndex >= tickStride);
+      if (showTick) {
+        const tick = document.createElement("span");
+        tick.className = "chart-tick";
+        tick.textContent = formatTime(bucket);
+        column.appendChild(tick);
+      }
 
       scoreChartPlotEl.appendChild(column);
+      bucketIndex += 1;
     }
 
     scoreChartPlotEl.setAttribute(
