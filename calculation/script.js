@@ -1090,9 +1090,10 @@
   function finalizeScore() {
     const score = cardsPlaced();
     const previousBest = bestScore;
-    const isNewBest = previousBest === null || score > previousBest;
+    // The first game only establishes a baseline; beating it is a new best.
+    const isNewBest = previousBest !== null && score > previousBest;
 
-    if (isNewBest) {
+    if (previousBest === null || isNewBest) {
       bestScore = score;
       saveBestScore(score);
       updateBestDisplay();
@@ -1113,7 +1114,7 @@
     }
 
     const { score, isNewBest } = finalizeScore();
-    const showConfetti = isNewBest || score === TOTAL_CARDS;
+    const showConfetti = isNewBest;
 
     overlayEyebrowEl.textContent = "Table cleared";
     overlayTitleEl.textContent = "You Win";
