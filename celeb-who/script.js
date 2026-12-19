@@ -608,7 +608,7 @@
 
   /* Boot ------------------------------------------------------------ */
 
-  fetch('data/people.json')
+  fetch('people.json')
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
