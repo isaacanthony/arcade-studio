@@ -57,6 +57,27 @@
         .calculation .game-icon {
             background: linear-gradient(135deg, #99f6e4, #0f766e);
         }
+        .celeb-who .game-icon {
+            background: linear-gradient(135deg, #c8102e, #7a0016);
+        }
+        .celeb-who .game-icon .emoji {
+            position: relative;
+            display: inline-block;
+            line-height: 1;
+        }
+        .celeb-who .game-icon .emoji-base {
+            display: inline-block;
+            filter: brightness(0) saturate(100%) invert(40.31%) sepia(50.38%) saturate(884.6%) hue-rotate(-8.68deg) brightness(197.2%) contrast(66.49%) drop-shadow(0 1px 1px rgba(45, 18, 0, 0.45));
+        }
+        .celeb-who .game-icon .emoji::after {
+            content: "👤";
+            position: absolute;
+            inset: 0;
+            filter: brightness(0) invert(1);
+            -webkit-mask-image: linear-gradient(135deg, transparent 6%, rgba(0, 0, 0, 0.55) 19%, #000 29%, rgba(0, 0, 0, 0.15) 37%, transparent 45%, rgba(0, 0, 0, 0.4) 66%, transparent 80%);
+            mask-image: linear-gradient(135deg, transparent 6%, rgba(0, 0, 0, 0.55) 19%, #000 29%, rgba(0, 0, 0, 0.15) 37%, transparent 45%, rgba(0, 0, 0, 0.4) 66%, transparent 80%);
+            pointer-events: none;
+        }
         .fruit-crush .game-icon {
             background: linear-gradient(135deg, #ff5a7a, #c8102e);
         }
@@ -115,6 +136,10 @@
             <a href="./calculation/" class="game-card calculation">
                 <div class="game-icon">🧮</div>
                 <div class="game-title">Calculation</div>
+            </a>
+            <a href="./celeb-who/" class="game-card celeb-who">
+                <div class="game-icon"><span class="emoji"><span class="emoji-base">👤</span></span></div>
+                <div class="game-title">Celeb Who</div>
             </a>
             <a href="./fruit-crush/" class="game-card fruit-crush">
                 <div class="game-icon">🍇</div>

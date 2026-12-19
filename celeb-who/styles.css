@@ -1,0 +1,496 @@
+:root {
+  --bg: #191919;
+  --fg: #ffffff;
+  --muted: #7d7d7d;
+  --gap: clamp(14px, 3vh, 30px);
+  --heading: "League Gothic", Impact, "Arial Narrow", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+body {
+  background: radial-gradient(farthest-side at 50% 50%, #1c1c1c 0%, #191919 100%);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Stage ------------------------------------------------------------- */
+
+.deck {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+}
+
+.deck.is-swiping {
+  cursor: grabbing;
+}
+
+.slides {
+  position: absolute;
+  inset: 0;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  padding: clamp(10px, 1.6vh, 16px) 16px clamp(16px, 2.5vh, 24px);
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.slide.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.slide.peeking {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.slide.active.animating {
+  pointer-events: none;
+}
+
+/* Person card ------------------------------------------------------- */
+
+.card {
+  --pad: clamp(10.5px, 2vh, 17px);
+  --photo-h: clamp(176px, min(71.25vh, calc(95vh - 161.5px)), 641px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 3vh, 26px);
+  width: min(94vw, calc(var(--photo-h) * 140 / 209 + var(--pad) * 2));
+  max-width: 94vw;
+  padding: var(--pad) var(--pad) clamp(16px, 2.8vh, 24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: clamp(20px, 3vw, 30px);
+  background: linear-gradient(160deg, #2b2b2c 0%, #242425 50%, #1f1f20 100%);
+  box-shadow:
+    0 22px 55px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: cursor 0.2s ease;
+}
+
+.slide.revealed .card {
+  cursor: inherit;
+}
+
+.deck.is-swiping .card {
+  cursor: grabbing;
+}
+
+.photo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 140 / 209;
+}
+
+.photo-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(2.5rem, 9vw, 4.5rem);
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: clamp(10px, 1.8vh, 14px);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.photo.loaded {
+  opacity: 1;
+}
+
+.photo-wrap.error .photo {
+  display: none;
+}
+
+.photo-wrap.error .photo-fallback {
+  opacity: 0.75;
+}
+
+.name-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(7px, 1.5vh, 12px);
+  width: 100%;
+  max-width: 100%;
+}
+
+.name {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  padding: 0.04em 0 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--heading);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 8vw, 4.75rem);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  transform: scale(0.97);
+  transition: transform 0.5s cubic-bezier(0.26, 0.86, 0.44, 0.985);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+/* Real name stays invisible until the card is revealed. */
+.name-text {
+  display: block;
+  color: transparent;
+  white-space: nowrap;
+  filter: blur(10px);
+  -webkit-filter: blur(10px);
+  transition:
+    color 0.35s ease,
+    filter 0.45s ease,
+    -webkit-filter 0.45s ease;
+}
+
+/* Fixed-width blurred placeholder masks the real name's length. */
+.name::before {
+  content: "Celebrity";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font-size: var(--blur-size, clamp(2.25rem, 8vw, 4.75rem));
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0.72;
+  filter: blur(14px);
+  -webkit-filter: blur(14px);
+  transition: opacity 0.3s ease, filter 0.4s ease, -webkit-filter 0.4s ease;
+  pointer-events: none;
+}
+
+/* Off-screen helper used to fit each name to the card width. */
+.name-measure {
+  position: absolute;
+  top: -9999px;
+  left: -9999px;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: var(--heading);
+  font-weight: 400;
+  font-size: 100px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.name:hover::before {
+  opacity: 0.9;
+}
+
+.name:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 8px;
+  border-radius: 4px;
+}
+
+.name.revealed,
+.slide.revealed .name {
+  transform: scale(1);
+  cursor: default;
+}
+
+.name.revealed .name-text,
+.slide.revealed .name .name-text {
+  color: #e5e1d8;
+  filter: blur(0);
+  -webkit-filter: blur(0);
+}
+
+.name.revealed::before,
+.slide.revealed .name::before {
+  opacity: 0;
+  filter: blur(22px);
+  -webkit-filter: blur(22px);
+}
+
+.hint {
+  color: #fff;
+  font-size: clamp(0.62rem, 1.6vw, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.slide.revealed .hint {
+  opacity: 0;
+}
+
+/* Keep the hint's space reserved so cards stay aligned, but show it only first. */
+.slide.person:not(:first-child) .hint {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* End card ---------------------------------------------------------- */
+
+.slide.end {
+  gap: 0;
+}
+
+.play-again {
+  padding: 0.46em 0.62em 0.34em;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: clamp(20px, 3vw, 30px);
+  background: linear-gradient(160deg, #2b2b2c 0%, #242425 50%, #1f1f20 100%);
+  box-shadow:
+    0 22px 55px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-family: var(--heading);
+  font-weight: 400;
+  font-size: clamp(2.4rem, 8vw, 5.5rem);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.play-again:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #111;
+}
+
+.play-again:active {
+  transform: scale(0.96);
+}
+
+.play-again:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 8px;
+}
+
+/* Error state ------------------------------------------------------- */
+
+.error-card {
+  gap: 14px;
+  padding-inline: 24px;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.error-card strong {
+  color: #fff;
+  font-family: var(--heading);
+  font-size: clamp(2rem, 7vw, 3.25rem);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Progress & controls ---------------------------------------------- */
+
+.progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #fff;
+  transition: width 0.35s ease;
+}
+
+.controls {
+  position: absolute;
+  right: clamp(4px, 0.8vw, 8px);
+  bottom: clamp(10px, 1.8vh, 16px);
+  display: flex;
+  gap: 0;
+  z-index: 20;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff;
+  opacity: 0.45;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.control svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.control:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.control:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.control:disabled {
+  opacity: 0.12;
+  cursor: default;
+}
+
+.control:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .slide {
+    padding: 10px 8px 58px;
+  }
+
+  .card {
+    --pad: 4px;
+    width: min(93vw, calc(var(--photo-h) * 140 / 209 + var(--pad) * 2));
+    max-width: 93vw;
+  }
+
+  .name-text {
+    filter: blur(8px);
+    -webkit-filter: blur(8px);
+  }
+
+  .name::before {
+    filter: blur(10px);
+    -webkit-filter: blur(10px);
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .slide {
+    gap: 10px;
+    padding-top: 8px;
+    padding-bottom: 46px;
+  }
+
+  .card {
+    --pad: 7.6px;
+    --photo-h: clamp(154px, min(68.9vh, calc(95vh - 95px)), 332px);
+    gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  .hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name,
+  .name-text,
+  .name::before,
+  .photo,
+  .play-again,
+  .progress span,
+  .hint {
+    transition-duration: 0.01ms;
+  }
+}
