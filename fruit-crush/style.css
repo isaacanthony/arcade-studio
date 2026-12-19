@@ -92,7 +92,7 @@ button {
 .stat-label,
 .stat-value {
   color: var(--lavender);
-  font-size: 1rem;
+  font-size: 1.15rem;
   font-weight: 600;
   line-height: 1;
 }
@@ -105,7 +105,7 @@ button {
 .stat-value {
   font-family: "SF Mono", "Courier New", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 900;
 }
 
@@ -134,11 +134,11 @@ button {
 .board {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
   gap: clamp(5px, 1vw, 8px);
   width: 100%;
-  width: min(100cqw, 100cqh);
-  aspect-ratio: 1 / 1;
+  width: min(100cqw, calc(100cqh * 6 / 7));
+  aspect-ratio: 6 / 7;
   touch-action: none;
 }
 
@@ -234,7 +234,7 @@ button {
 .tile {
   display: block;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  font-size: clamp(1.78rem, 8.2vw, 3.1rem);
+  font-size: clamp(2.05rem, 9.43vw, 3.57rem);
   line-height: 1;
   pointer-events: none;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
@@ -606,7 +606,7 @@ body.is-dragging {
   }
 
   .tile {
-    font-size: clamp(1.61rem, 9.4vw, 2.65rem);
+    font-size: clamp(1.85rem, 10.81vw, 3.05rem);
   }
 }
 

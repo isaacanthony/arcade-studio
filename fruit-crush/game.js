@@ -5,7 +5,7 @@
    ============================================================ */
 
 const COLS = 6;
-const ROWS = 6;
+const ROWS = 7;
 const CELL_COUNT = COLS * ROWS;
 
 const FRUIT_POOL = [
