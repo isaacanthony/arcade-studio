@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#071a12">
+  <title>Fan Solitaire</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="topbar-stats">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <strong class="stat-value stat-score" id="score">0</strong>
+        </div>
+        <div class="stat stat-moves">
+          <span class="stat-label">Moves</span>
+          <strong class="stat-value" id="moves">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <strong class="stat-value" id="best">—</strong>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="rules-btn" id="rules-btn" type="button">Rules</button>
+        <button class="new-game-btn" id="new-game" type="button">New Game</button>
+      </div>
+    </header>
+
+    <main class="table" id="table" aria-label="Fan Solitaire table">
+      <div class="board">
+        <div class="foundations" role="group" aria-label="Foundation piles">
+          <div class="pile foundation" data-drop="foundation" data-drop-index="0" aria-label="Foundation 1, empty, any Ace can start it">
+            <span class="slot"></span>
+            <span class="slot-corner" aria-hidden="true">A</span>
+            <span class="slot-suit" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="1" aria-label="Foundation 2, empty, any Ace can start it">
+            <span class="slot"></span>
+            <span class="slot-corner" aria-hidden="true">A</span>
+            <span class="slot-suit" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="2" aria-label="Foundation 3, empty, any Ace can start it">
+            <span class="slot"></span>
+            <span class="slot-corner" aria-hidden="true">A</span>
+            <span class="slot-suit" aria-hidden="true">A</span>
+          </div>
+          <div class="pile foundation" data-drop="foundation" data-drop-index="3" aria-label="Foundation 4, empty, any Ace can start it">
+            <span class="slot"></span>
+            <span class="slot-corner" aria-hidden="true">A</span>
+            <span class="slot-suit" aria-hidden="true">A</span>
+          </div>
+        </div>
+
+        <div class="fans" id="fans" role="group" aria-label="Fans">
+          <div class="pile fan" data-drop="fan" data-drop-index="0" aria-label="Fan 1, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="1" aria-label="Fan 2, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="2" aria-label="Fan 3, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="3" aria-label="Fan 4, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="4" aria-label="Fan 5, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="5" aria-label="Fan 6, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="6" aria-label="Fan 7, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="7" aria-label="Fan 8, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="8" aria-label="Fan 9, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="9" aria-label="Fan 10, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="10" aria-label="Fan 11, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="11" aria-label="Fan 12, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="12" aria-label="Fan 13, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="13" aria-label="Fan 14, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="14" aria-label="Fan 15, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="15" aria-label="Fan 16, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="16" aria-label="Fan 17, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+          <div class="pile fan" data-drop="fan" data-drop-index="17" aria-label="Fan 18, empty"><span class="slot"></span><span class="slot-glyph" aria-hidden="true">K</span></div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <div class="waterfall-layer" id="waterfall" aria-hidden="true"></div>
+  <p class="sr-only" id="status" aria-live="polite"></p>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow" id="overlay-eyebrow">Table cleared</p>
+      <h2 id="overlay-title">You Win</h2>
+      <div class="score-row">
+        <div class="score-item">
+          <span>Score</span>
+          <strong id="final-score">0/52</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+      <p class="record" id="record-message" hidden>New best score</p>
+
+      <figure class="score-chart" id="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="overlay-btn" id="overlay-new-game" type="button">New Game</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="rules-overlay" role="dialog" aria-modal="true" aria-labelledby="rules-title" hidden>
+    <div class="overlay-panel rules-panel">
+      <p class="overlay-eyebrow">How to play</p>
+      <h2 id="rules-title">Fan Solitaire</h2>
+      <ul class="rules-list">
+        <li><strong>Goal.</strong> Move all 52 cards to four foundations, building each from Ace to King in a single suit. Any Ace can start any empty foundation. Your <strong>score</strong> is the number of cards on the foundations out of 52; your best score is saved.</li>
+        <li><strong>Deal.</strong> Shuffle the full deck and deal every card face up. The first 17 fans hold 3 cards each and the 18th fan holds 1 card. The four foundations start empty. There is no stock, no waste pile, and no redeal.</li>
+        <li><strong>Available cards.</strong> Only the exposed top card of a fan can move, and only one card at a time. Every card can be inspected by expanding its fan, so plan before you cover one up.</li>
+        <li><strong>Foundations.</strong> Any Ace may start any empty foundation. That foundation is then committed to the Ace's suit, and each next card of that suit goes on top without skipping:
+          <span class="rule-seq rule-block">A 2 3 4 5 6 7 8 9 10 J Q K</span>
+          For example, an Ace of Hearts can start any foundation, which then takes 2♥ through K♥. Cards placed on a foundation stay there.
+        </li>
+        <li><strong>Fans.</strong> Move an exposed card onto another fan only when it is the same suit and exactly one rank lower than that fan's top card, for example <span class="rule-seq">6♥ onto 7♥</span>, <span class="rule-seq">J♦ onto Q♦</span>, or <span class="rule-seq">4♠ onto 5♠</span>. A fan with more than 3 cards shows its top three cards plus a sliver of the bottom card at the top of the pile, hiding the cards in between. Tap its top card to select it; tap any of the cards below it to expand the fan (bottom-row fans expand upward), and tap the covered cards again to collapse it.</li>
+        <li><strong>Empty fans.</strong> Only a King may move into an empty fan. A Queen, Jack, or any other card cannot. You can leave an empty fan unused. Moving a lone King between empty fans does not count as a remaining move.</li>
+        <li><strong>Win or lose.</strong> You win when all four foundations hold 13 cards and every fan is empty. You lose when no legal move remains and cards are still in the fans. Some deals cannot be won.</li>
+        <li><strong>Tips.</strong> Free Aces first, check what is underneath an exposed card before moving it, save empty fans for Kings, and keep an eye on the suit sequences each foundation still needs.</li>
+      </ul>
+
+      <p class="rules-section-title">Quick reference</p>
+      <ul class="rule-values" aria-label="Quick reference">
+        <li>Deck<strong>52</strong></li>
+        <li>Fans<strong>18</strong></li>
+        <li>Foundations<strong>4</strong></li>
+        <li>Empty foundation<strong>Any Ace</strong></li>
+        <li>Empty fan<strong>King</strong></li>
+        <li>Redeals<strong>None</strong></li>
+      </ul>
+
+      <p class="rules-section-title" style="margin-top: 1.15rem;">Controls</p>
+      <ul class="rules-keys">
+        <li><kbd>Tap</kbd> / <kbd>Click</kbd> an exposed top card — select it</li>
+        <li><kbd>Tap</kbd> / <kbd>Click</kbd> a fan’s top card — select it, even on a collapsed fan with more than 3 cards</li>
+        <li><kbd>Tap</kbd> / <kbd>Click</kbd> any card below the top card on a collapsed fan — expand it; tap the covered cards on an expanded fan — collapse it</li>
+        <li><kbd>Tap</kbd> a glowing fan or foundation, or <kbd>Drag</kbd> — move one card</li>
+        <li><kbd>Double-click</kbd> / <kbd>Double-tap</kbd> — send a card to its foundation when it fits; otherwise it shakes without moving to a fan</li>
+        <li><kbd>Esc</kbd> — close this panel</li>
+      </ul>
+      <button class="overlay-btn rules-cta" id="rules-close" type="button">Got It</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
