@@ -823,6 +823,19 @@
     finishDrag(true);
   });
 
+  // Firefox for Android does not let pointerdown's preventDefault suppress the
+  // touch default action, so a long press while sliding can turn into a text
+  // selection and pop up its "Search with Firefox" bar. Cancelling touchstart
+  // on the board blocks that; pointer events still drive the drag.
+  boardEl.addEventListener("touchstart", function (event) {
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+
+  // Extra guard for engines that emit selectstart, and for mouse drags.
+  document.addEventListener("selectstart", function (event) {
+    if (event.cancelable) event.preventDefault();
+  });
+
   newGameBtn.addEventListener("click", function () {
     boardTouched = true;
     startNewGame();

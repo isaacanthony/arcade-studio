@@ -25,6 +25,18 @@
   box-sizing: border-box;
 }
 
+/* Nothing on this page should be selectable: a long press or a drag that
+   wanders off a car otherwise lets Firefox for Android start a text
+   selection, which raises its "Search with Firefox" bar. */
+*,
+*::before,
+*::after {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 html,
 body {
   margin: 0;
