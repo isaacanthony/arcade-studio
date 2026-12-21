@@ -78,6 +78,12 @@
   // the browser's native dblclick, which is unreliable for touch input.
   let lastTap = null;
   let lastAutoMoveAt = -1000;
+  // Tap-to-move: the card waiting for a destination pile.
+  let selected = null;
+  // Separate from lastTap so a touch's click event is not mistaken for a
+  // second tap by the click-based selection logic.
+  let lastClick = null;
+  let suppressClickUntil = 0;
 
   /* ----------------------------------------------------------
      State & helpers
@@ -319,6 +325,7 @@
     movesEl.textContent = String(state.moves);
     updateScoreDisplay();
     updateBestDisplay();
+    refreshSelectionUI();
   }
 
   function renderStock() {
@@ -534,6 +541,10 @@
     appEl.inert = false;
     recordMessageEl.hidden = true;
     scoreChartEl.hidden = false;
+    selected = null;
+    lastTap = null;
+    lastClick = null;
+    suppressClickUntil = 0;
 
     deal();
     render();
@@ -610,19 +621,17 @@
       return;
     }
 
+    clearSelection();
     const card = state.stock.pop();
     card.faceUp = true;
     card.justDealt = true;
     state.drawn = card;
     state.moves += 1;
+    // Auto-select the freshly turned card so a single tap on its destination
+    // plays it.
+    selected = { source: { type: "drawn" }, cardId: card.id };
     render();
-
-    const fits = findFoundationForCard(card) !== -1;
-    setStatus(
-      `Turned over ${cardLabel(card)}. ${
-        fits ? "Play it on a matching foundation." : "Place it on any waste pile."
-      }`,
-    );
+    announceSelection(card);
   }
 
   function nudgeDrawn() {
@@ -677,6 +686,9 @@
       setStatus(`Placed ${cardLabel(card)} on waste pile ${target.index + 1}.`);
     }
 
+    selected = null;
+    lastTap = null;
+    lastClick = null;
     state.moves += 1;
     render();
     checkGameState();
@@ -711,6 +723,252 @@
     });
 
     if (!anyMove) finishStuck();
+  }
+
+  /* ----------------------------------------------------------
+     Tap / click selection
+     ---------------------------------------------------------- */
+
+  function getSelectableCard(cardEl) {
+    if (!cardEl || !tableEl.contains(cardEl)) return null;
+    const pileType = cardEl.dataset.pileType;
+
+    if (pileType === "drawn") {
+      if (!state.drawn) return null;
+      return { source: { type: "drawn" }, card: state.drawn };
+    }
+
+    if (pileType === "waste") {
+      const pileIndex = Number(cardEl.dataset.pileIndex);
+      const cardIndex = Number(cardEl.dataset.cardIndex);
+      const pile = state.waste[pileIndex];
+      if (!pile || cardIndex !== pile.length - 1) return null;
+      const card = pile[cardIndex];
+      if (!card) return null;
+      return { source: { type: "waste", pileIndex, cardIndex }, card };
+    }
+
+    return null;
+  }
+
+  function getSelectedCard() {
+    if (!selected) return null;
+
+    if (selected.source.type === "drawn") {
+      return state.drawn && state.drawn.id === selected.cardId
+        ? state.drawn
+        : null;
+    }
+
+    const pile = state.waste[selected.source.pileIndex];
+    const top = pile && pile[pile.length - 1];
+    return top && top.id === selected.cardId ? top : null;
+  }
+
+  function selectedCardEl() {
+    if (!selected) return null;
+    const cards = tableEl.querySelectorAll(".card");
+    for (const el of cards) {
+      if (el.dataset.id === selected.cardId) return el;
+    }
+    return null;
+  }
+
+  function refreshSelectionUI() {
+    tableEl.querySelectorAll(".card.is-selected").forEach((el) => {
+      el.classList.remove("is-selected");
+    });
+    if (!selected) return;
+
+    const card = getSelectedCard();
+    if (!card) {
+      selected = null;
+      return;
+    }
+
+    const el = selectedCardEl();
+    if (el) el.classList.add("is-selected");
+  }
+
+  function announceSelection(card) {
+    let destinations = 0;
+    for (let index = 0; index < FOUNDATION_COUNT; index += 1) {
+      if (canDrop([card], selected.source, { type: "foundation", index })) {
+        destinations += 1;
+      }
+    }
+    if (
+      selected.source.type === "drawn" &&
+      findFoundationForCard(card) === -1
+    ) {
+      destinations += WASTE_PILE_COUNT;
+    }
+
+    if (destinations === 0) {
+      setStatus(`Selected ${cardLabel(card)}. It has no legal moves right now.`);
+    } else {
+      setStatus(`Selected ${cardLabel(card)}. Tap a destination or drag it.`);
+    }
+  }
+
+  function selectCard(cardEl) {
+    const pick = getSelectableCard(cardEl);
+    if (!pick) return false;
+    selected = { source: pick.source, cardId: pick.card.id };
+    refreshSelectionUI();
+    announceSelection(pick.card);
+    return true;
+  }
+
+  function clearSelection(message) {
+    if (!selected) {
+      if (message) setStatus(message);
+      return;
+    }
+    selected = null;
+    refreshSelectionUI();
+    if (message) setStatus(message);
+  }
+
+  function isSameSource(cardEl, source) {
+    if (!cardEl || !tableEl.contains(cardEl)) return false;
+    if (source.type === "drawn") return cardEl.dataset.pileType === "drawn";
+    return (
+      cardEl.dataset.pileType === "waste" &&
+      Number(cardEl.dataset.pileIndex) === source.pileIndex
+    );
+  }
+
+  function shakeSelected() {
+    if (!selected || reduceMotion.matches) return;
+    const el = selectedCardEl();
+    if (!el || typeof el.animate !== "function") return;
+    el.animate(
+      [
+        { transform: "translateX(0) rotate(0deg)" },
+        { transform: "translateX(-6px) rotate(-1.5deg)" },
+        { transform: "translateX(6px) rotate(1.5deg)" },
+        { transform: "translateX(-4px) rotate(-1deg)" },
+        { transform: "translateX(4px) rotate(1deg)" },
+        { transform: "translateX(0) rotate(0deg)" },
+      ],
+      { duration: 320, easing: "ease-out" },
+    );
+  }
+
+  function hintInvalidTap(source, card, target) {
+    hintInvalidDrop(source, card, target);
+    shakeSelected();
+  }
+
+  function moveSelectedTo(target) {
+    if (!selected) return false;
+    const card = getSelectedCard();
+    if (!card) {
+      selected = null;
+      refreshSelectionUI();
+      return false;
+    }
+    if (!canDrop([card], selected.source, target)) return false;
+    return applyMove(selected.source, target, [card]);
+  }
+
+  function onClick(event) {
+    if (performance.now() < suppressClickUntil) return;
+    if (state.won || state.lost || !overlayEl.hidden || !rulesOverlayEl.hidden) {
+      return;
+    }
+
+    const now = performance.now();
+    const cardEl = event.target.closest ? event.target.closest(".card") : null;
+    const dropEl = event.target.closest ? event.target.closest("[data-drop]") : null;
+    const cardInTable = cardEl && tableEl.contains(cardEl) ? cardEl : null;
+    const dropInTable = dropEl && tableEl.contains(dropEl) ? dropEl : null;
+
+    // Ignore the stock; its own click handler turns a card.
+    if (!cardInTable && !dropInTable) {
+      if (event.target.closest && event.target.closest("#stock")) return;
+      clearSelection(selected ? "Selection cleared." : "");
+      lastClick = null;
+      return;
+    }
+
+    const clickId = cardInTable
+      ? cardInTable.dataset.id
+      : `drop:${dropInTable.dataset.drop}:${dropInTable.dataset.dropIndex}`;
+    const isSecondClick =
+      lastClick &&
+      now - lastClick.time <= 300 &&
+      lastClick.id === clickId &&
+      Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) <= 30;
+
+    if (isSecondClick) {
+      // Let the native dblclick (or touch double-tap) handle the move.
+      lastClick = null;
+      return;
+    }
+
+    lastClick = { time: now, x: event.clientX, y: event.clientY, id: clickId };
+
+    const target = dropInTable
+      ? {
+          type: dropInTable.dataset.drop,
+          index: Number(dropInTable.dataset.dropIndex),
+        }
+      : null;
+
+    if (selected) {
+      const card = getSelectedCard();
+      if (!card) {
+        selected = null;
+        refreshSelectionUI();
+        return;
+      }
+
+      if (isSameSource(cardInTable, selected.source)) {
+        clearSelection("Selection cleared.");
+        return;
+      }
+
+      if (
+        target &&
+        selected.source.type === "waste" &&
+        target.type === "waste" &&
+        target.index === selected.source.pileIndex
+      ) {
+        clearSelection("Selection cleared.");
+        return;
+      }
+
+      if (target) {
+        if (canDrop([card], selected.source, target)) {
+          moveSelectedTo(target);
+        } else {
+          hintInvalidTap(selected.source, card, target);
+        }
+        return;
+      }
+
+      if (selectCard(cardInTable)) return;
+
+      clearSelection("Selection cleared.");
+      return;
+    }
+
+    if (selectCard(cardInTable)) return;
+
+    if (target) {
+      if (target.type === "foundation") {
+        const needed = nextNeeded(target.index);
+        setStatus(
+          needed === null
+            ? `Foundation ${target.index + 1} is complete.`
+            : `Foundation ${target.index + 1} needs ${RANK_LABELS[needed]}. Select an exposed card first.`,
+        );
+      } else {
+        setStatus("Select an exposed top card first, then tap a destination.");
+      }
+    }
   }
 
   /* ----------------------------------------------------------
@@ -793,6 +1051,7 @@
     if (!drag.moved && Math.hypot(dx, dy) > 5) {
       drag.moved = true;
       lastTap = null;
+      if (selected) clearSelection();
       drag.ghost.classList.add("is-active");
       drag.originals.forEach((el) => el.classList.add("is-drag-source"));
       document.body.classList.add("dragging");
@@ -852,6 +1111,7 @@
     const valid = moved && target && canDrop(cards, source, target);
 
     cleanupDrag();
+    if (moved) suppressClickUntil = performance.now() + 300;
 
     if (valid) {
       lastDragEnd = performance.now();
@@ -907,6 +1167,7 @@
     }
 
     lastTap = null;
+    suppressClickUntil = performance.now() + 400;
     autoMoveCard(cardEl);
     lastAutoMoveAt = performance.now();
   }
@@ -945,6 +1206,7 @@
   function autoMoveCard(cardEl) {
     if (state.won || state.lost || !overlayEl.hidden || !rulesOverlayEl.hidden) return;
     if (!cardEl || !tableEl.contains(cardEl)) return;
+    if (selected) clearSelection();
 
     const pileType = cardEl.dataset.pileType;
     let source;
@@ -1307,6 +1569,7 @@
   });
 
   tableEl.addEventListener("pointerdown", onPointerDown);
+  tableEl.addEventListener("click", onClick);
   tableEl.addEventListener("dblclick", onDoubleClick);
   tableEl.addEventListener("contextmenu", (event) => {
     if (event.target.closest(".card")) event.preventDefault();

@@ -196,9 +196,10 @@ button {
   box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.28);
 }
 
-/* The foundation slots and the stock / turned slots sit on open felt, so give
-   their outlines a little more presence than the waste piles' placeholders. */
+/* The foundation, waste, stock, and turned slots sit on open felt, so give
+   their outlines a little more presence than plain placeholders. */
 .foundations .slot,
+#waste .slot,
 .draw-row .slot {
   border-color: rgba(232, 199, 122, 0.5);
   background: rgba(0, 0, 0, 0.22);
@@ -398,6 +399,19 @@ button {
 
 .card.is-drag-source {
   opacity: 0 !important;
+}
+
+.card.is-selected {
+  z-index: 30 !important;
+}
+
+.card.is-selected .card-front {
+  box-shadow:
+    inset 0 0 0 1px rgba(78, 54, 24, 0.2),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.46),
+    0 0 0 2.5px var(--gold-bright),
+    0 10px 22px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(232, 199, 122, 0.55);
 }
 
 .card.is-covered {
