@@ -7,6 +7,8 @@
     clubs: { key: "clubs", name: "Clubs", symbol: "♣", color: "black" },
     spades: { key: "spades", name: "Spades", symbol: "♠", color: "black" },
   };
+  const CLUB_V_OVERLAY =
+    '<svg class="club-v" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.5 8C9.5 9.5 11 11.5 12 13c1-1.5 2.5-3.5 4.5-5" fill="none" stroke="#f8f2e4" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const DECK_SUITS = ["hearts", "diamonds", "clubs", "spades"];
   const RANK_LABELS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
   const BEST_KEY = "fan-solitaire.best-score";
@@ -22,10 +24,10 @@
   const SHORT_FAN_INDEX = FAN_COUNT - 1;
   const MAX_CARD_W = 94;
   const MIN_CARD_W = 20;
-  const MIN_V_STEP = 0.3;
-  const MAX_V_STEP = 0.5;
+  const MIN_V_STEP = 0.24;
+  const MAX_V_STEP = 0.34;
   const MIN_ROW_GAP_FACTOR = 0.14;
-  const MAX_ROW_GAP_FACTOR = 1;
+  const MAX_ROW_GAP_FACTOR = 0.5;
   const FAN_VISIBLE_CARDS = 3;
 
   const appEl = document.getElementById("app");
@@ -312,14 +314,16 @@
 
   function createCardEl(card) {
     const el = document.createElement("div");
-    el.className = `card ${card.color === "red" ? "is-red" : "is-black"}`;
+    el.className = `card ${card.color === "red" ? "is-red" : "is-black"} is-${card.suit}`;
     el.dataset.id = card.id;
     const rank = RANK_LABELS[card.rank];
+    const suitMarkup =
+      card.suit === "clubs" ? `${card.symbol}${CLUB_V_OVERLAY}` : card.symbol;
     el.innerHTML = `
       <span class="card-face card-front">
-        <span class="corner tl"><span class="rank">${rank}</span><span class="suit">${card.symbol}</span></span>
-        <span class="center-suit">${card.symbol}</span>
-        <span class="corner br"><span class="rank">${rank}</span><span class="suit">${card.symbol}</span></span>
+        <span class="corner tl"><span class="rank">${rank}</span><span class="suit">${suitMarkup}</span></span>
+        <span class="center-suit" aria-hidden="true">${suitMarkup}</span>
+        <span class="corner br"><span class="rank">${rank}</span><span class="suit">${suitMarkup}</span></span>
       </span>
     `;
     el.setAttribute("role", "img");
@@ -508,8 +512,6 @@
   }
 
   function refreshSelectionUI() {
-    foundationEls.forEach((el) => el.classList.remove("is-legal-target"));
-    fanEls.forEach((el) => el.classList.remove("is-legal-target"));
     tableEl.querySelectorAll(".card.is-selected").forEach((el) => {
       el.classList.remove("is-selected");
     });
@@ -523,16 +525,6 @@
 
     const topEl = fanEls[selected.fanIndex].querySelector(":scope > .card.is-draggable");
     if (topEl) topEl.classList.add("is-selected");
-
-    foundationEls.forEach((el, index) => {
-      if (foundationCanAccept(index, card)) el.classList.add("is-legal-target");
-    });
-
-    fanEls.forEach((el, index) => {
-      if (index !== selected.fanIndex && fanCanAccept(index, card)) {
-        el.classList.add("is-legal-target");
-      }
-    });
   }
 
   /* ----------------------------------------------------------
@@ -615,7 +607,7 @@
       setStatus(`Selected ${cardLabel(card)}. It has no legal moves right now.`);
     } else {
       setStatus(
-        `Selected ${cardLabel(card)}. Tap a glowing destination or drag it.`,
+        `Selected ${cardLabel(card)}. Tap a destination or drag it.`,
       );
     }
   }
@@ -909,7 +901,7 @@
       setStatus(
         pile.length === 0
           ? "Select an exposed Ace to start this empty foundation."
-          : `Select an exposed top card first, then tap a glowing destination to play it onto the ${SUITS[pile[0].suit].name} foundation.`,
+          : `Select an exposed top card first, then tap a destination to play it onto the ${SUITS[pile[0].suit].name} foundation.`,
       );
     } else {
       setStatus("Select an exposed top card from a fan first.");
@@ -1452,6 +1444,19 @@
 
   tableEl.addEventListener("pointerdown", onPointerDown);
   tableEl.addEventListener("click", onClick);
+
+  // Stop the browser's double-tap zoom without disabling single taps.
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 450) event.preventDefault();
+      lastTouchEnd = now;
+    },
+    { passive: false },
+  );
+
   tableEl.addEventListener("contextmenu", (event) => {
     if (event.target.closest && event.target.closest(".card")) {
       event.preventDefault();

@@ -31,6 +31,7 @@
 html,
 body {
   height: 100%;
+  touch-action: manipulation;
 }
 
 html {
@@ -85,7 +86,7 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  padding-top: calc(clamp(10px, 2.2vh, 24px) + env(safe-area-inset-top));
+  padding-top: calc(clamp(4px, 1vh, 12px) + env(safe-area-inset-top));
 }
 
 .table {
@@ -403,15 +404,20 @@ button {
   color: #14251d;
 }
 
+.card.is-clubs .card-front {
+  color: #1e3a6e;
+}
+
 .corner {
   position: absolute;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 0.05em;
+  height: calc(var(--card-w) * 0.27);
+  gap: calc(var(--card-w) * 0.015);
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
-  line-height: 0.82;
+  line-height: 1;
 }
 
 .corner.tl {
@@ -426,19 +432,52 @@ button {
 }
 
 .corner .rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--card-w) * 0.27);
   font-size: calc(var(--card-w) * 0.27);
+  line-height: 1;
 }
 
 .corner .suit {
-  font-size: calc(var(--card-w) * 0.18);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(var(--card-w) * 0.27);
+  height: calc(var(--card-w) * 0.27);
+  font-size: calc(var(--card-w) * 0.27);
+  line-height: 1;
 }
 
 .center-suit {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--card-w) * 0.5);
+  height: calc(var(--card-w) * 0.5);
   font-family: Georgia, "Times New Roman", serif;
   font-size: calc(var(--card-w) * 0.5);
   line-height: 1;
   opacity: 0.92;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.club-v {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.card.is-draggable .corner .suit,
+.drag-card .corner .suit,
+.foundation > .card .corner .suit {
+  display: none;
 }
 
 .card.is-selected {
@@ -453,32 +492,8 @@ button {
 }
 
 /* ----------------------------------------------------------
-   Legal targets and dragging
+   Dragging
    ---------------------------------------------------------- */
-
-.pile.is-legal-target::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  z-index: 35;
-  pointer-events: none;
-  border: 1.5px solid rgba(248, 231, 184, 0.9);
-  border-radius: calc(var(--card-radius) + 2px);
-  box-shadow:
-    0 0 0 1px rgba(232, 199, 122, 0.25),
-    0 0 18px rgba(232, 199, 122, 0.42);
-  animation: legal-pulse 1.5s ease-in-out infinite;
-}
-
-.pile.is-legal-target .slot {
-  border-color: rgba(248, 231, 184, 0.9);
-  background: rgba(232, 199, 122, 0.1);
-}
-
-@keyframes legal-pulse {
-  0%, 100% { opacity: 0.65; }
-  50% { opacity: 1; }
-}
 
 .drag-ghost {
   position: fixed;
@@ -1072,8 +1087,7 @@ body.dragging * {
   .overlay,
   .overlay-panel,
   .record,
-  .chart-bar,
-  .pile.is-legal-target::after {
+  .chart-bar {
     animation: none;
   }
 
