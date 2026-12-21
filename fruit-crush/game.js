@@ -596,7 +596,7 @@ function onPointerMove(event) {
   if (event.cancelable) event.preventDefault();
 
   drag.tile.style.transform = `translate(${dx}px, ${dy}px) scale(1.12)`;
-  setDropTarget(dropIndexAt(event.clientX, event.clientY), drag.index);
+  setDropTarget(dragTargetFor(drag.index, dx, dy), drag.index);
 }
 
 function onPointerUp(event) {
@@ -604,7 +604,11 @@ function onPointerUp(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
 
   const moved = drag.moved;
-  const target = moved ? dropIndexAt(event.clientX, event.clientY) : null;
+  const dx = event.clientX - drag.startX;
+  const dy = event.clientY - drag.startY;
+  const target = moved
+    ? dragTargetFor(drag.index, dx, dy) ?? dropIndexAt(event.clientX, event.clientY)
+    : null;
 
   cleanupDrag(drag);
   state.drag = null;
@@ -709,6 +713,37 @@ function setDropTarget(index, sourceIndex) {
   if (state.dropTarget !== null) {
     cells[state.dropTarget].cell.classList.add('drop-target');
   }
+}
+
+function dragTargetFor(sourceIndex, dx, dy) {
+  const rect = boardEl.getBoundingClientRect();
+  const stepX = rect.width / COLS;
+  const stepY = rect.height / ROWS;
+  // A short pull toward a neighbour is enough to commit to that direction.
+  const threshold = Math.max(8, Math.min(stepX, stepY) * 0.25);
+  const row = Math.floor(sourceIndex / COLS);
+  const col = sourceIndex % COLS;
+
+  let target = null;
+  let strongest = threshold;
+
+  if (col < COLS - 1 && dx > strongest) {
+    strongest = dx;
+    target = sourceIndex + 1;
+  }
+  if (col > 0 && -dx > strongest) {
+    strongest = -dx;
+    target = sourceIndex - 1;
+  }
+  if (row < ROWS - 1 && dy > strongest) {
+    strongest = dy;
+    target = sourceIndex + COLS;
+  }
+  if (row > 0 && -dy > strongest) {
+    target = sourceIndex - COLS;
+  }
+
+  return target;
 }
 
 function dropIndexAt(clientX, clientY) {
