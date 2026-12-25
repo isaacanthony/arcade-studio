@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#071a12">
+  <title>Cribbage Solitaire</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="topbar-stats">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <strong class="stat-value stat-score" id="score">0</strong>
+        </div>
+        <div class="stat stat-deal">
+          <span class="stat-label">Deal</span>
+          <strong class="stat-value" id="round">1/6</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <strong class="stat-value" id="best">—</strong>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="rules-btn" id="rules-btn" type="button">Rules</button>
+        <button class="new-game-btn" id="new-game" type="button">New Game</button>
+      </div>
+    </header>
+
+    <main class="table" id="table" aria-label="Cribbage solitaire table">
+      <div class="board">
+        <section class="row hand-row" aria-label="Your hand">
+          <div class="row-head">
+            <span class="row-title">Hand</span>
+            <span class="row-hint" id="hand-hint">Pick 2 cards for the crib</span>
+          </div>
+          <div class="hand" id="hand" data-drop="hand" data-drop-index="0" aria-label="Your hand">
+            <div class="pile hand-slot"><span class="slot"></span></div>
+            <div class="pile hand-slot"><span class="slot"></span></div>
+            <div class="pile hand-slot"><span class="slot"></span></div>
+            <div class="pile hand-slot"><span class="slot"></span></div>
+            <div class="pile hand-slot"><span class="slot"></span></div>
+            <div class="pile hand-slot"><span class="slot"></span></div>
+          </div>
+        </section>
+
+        <section class="row crib-row" aria-label="Your crib">
+          <div class="row-head">
+            <span class="row-title">Crib</span>
+            <span class="row-hint" id="crib-hint">2 face-down cards dealt</span>
+          </div>
+          <div class="crib" id="crib" data-drop="crib" data-drop-index="0" aria-label="Your crib">
+            <div class="pile crib-slot"><span class="slot"></span></div>
+            <div class="pile crib-slot"><span class="slot"></span></div>
+            <div class="pile crib-slot"><span class="slot"></span></div>
+            <div class="pile crib-slot"><span class="slot"></span></div>
+          </div>
+        </section>
+
+        <div class="draw-row" role="group" aria-label="Stock and starter">
+          <div class="pile stock" id="stock" role="button" tabindex="0" aria-label="Stock pile">
+            <span class="slot"></span>
+            <span class="stock-caption" id="stock-caption" aria-hidden="true">Stock</span>
+          </div>
+          <div class="pile starter" id="starter" aria-label="Starter slot, empty">
+            <span class="slot"></span>
+            <span class="starter-glyph" aria-hidden="true">★</span>
+            <span class="stock-caption" aria-hidden="true">Starter</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <p class="sr-only" id="status" aria-live="polite"></p>
+
+  <!-- Round score overlay -->
+  <div class="overlay" id="score-overlay" role="dialog" aria-modal="true" aria-labelledby="score-title" hidden>
+    <div class="overlay-panel score-panel">
+      <p class="overlay-eyebrow" id="score-eyebrow">Deal 1 of 6</p>
+      <h2 id="score-title">+0 points</h2>
+      <p class="score-note" id="score-note">Your hand and crib both score</p>
+      <div class="tallies" id="score-breakdown"></div>
+      <div class="score-total-row">
+        <span>Total score</span>
+        <strong id="score-total">0</strong>
+      </div>
+      <button class="overlay-btn" id="score-next" type="button">Next Deal</button>
+    </div>
+  </div>
+
+  <!-- Game over overlay -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow" id="overlay-eyebrow">Deck exhausted</p>
+      <h2 id="overlay-title">Game Over</h2>
+      <p class="outcome-note" id="overlay-note"></p>
+      <div class="score-row">
+        <div class="score-item">
+          <span>Score</span>
+          <strong id="final-score">0</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+      <p class="record" id="record-message" hidden>New best score</p>
+
+      <figure class="score-chart" id="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="overlay-btn" id="overlay-new-game" type="button">New Game</button>
+    </div>
+  </div>
+
+  <!-- Rules overlay -->
+  <div class="overlay" id="rules-overlay" role="dialog" aria-modal="true" aria-labelledby="rules-title" hidden>
+    <div class="overlay-panel rules-panel">
+      <p class="overlay-eyebrow">How to play</p>
+      <h2 id="rules-title">Cribbage Solitaire</h2>
+      <ul class="rules-list">
+        <li><strong>Goal.</strong> Score as many cribbage points as you can across six deals plus one final hand. <strong>91</strong> points is a win; <strong>121</strong> is a skunk. Your best total is saved.</li>
+        <li><strong>Deal.</strong> Each deal gives you <strong>6 cards</strong> face up and puts <strong>2 cards</strong> face down in your crib. Both come from the stock.</li>
+        <li><strong>Discard.</strong> Choose <strong>2 of your 6 cards</strong> and send them to your crib. Tap a card and then the crib, or drag it; double-click/double-tap sends it straight to the crib. Tap a discard in the crib to return it to your hand. You can change your discards until you turn the starter.</li>
+        <li><strong>Turn the starter.</strong> Once your crib holds 2 discards, tap the stock (or press Enter/Space) to turn the top card. It becomes the <strong>starter</strong>, shared by your hand and your crib.</li>
+        <li><strong>Score.</strong> Your 4 kept cards plus the starter form your hand; your 4 crib cards plus the starter form your crib. Both score the same way, and the crib (as dealer) also collects 2 for a Jack starter:
+          <div class="rule-scores" role="list" aria-label="Cribbage scoring">
+            <div class="rule-score" role="listitem"><span class="rule-score-name">Fifteens</span><span class="rule-score-desc">Every set totaling 15 (aces 1, faces 10) — <b>2 pts</b> each</span></div>
+            <div class="rule-score" role="listitem"><span class="rule-score-name">Pairs</span><span class="rule-score-desc">Each pair of matching ranks — <b>2 pts</b> (three of a kind 6, four of a kind 12)</span></div>
+            <div class="rule-score" role="listitem"><span class="rule-score-name">Runs</span><span class="rule-score-desc">Three or more consecutive ranks — <b>1 pt</b> per card, multiplied when a rank repeats</span></div>
+            <div class="rule-score" role="listitem"><span class="rule-score-name">Flush</span><span class="rule-score-desc">Hand: 4 same suit <b>4 pts</b>, plus 1 if the starter matches. Crib: all 5 same suit <b>5 pts</b></span></div>
+            <div class="rule-score" role="listitem"><span class="rule-score-name">His nobs</span><span class="rule-score-desc">Jack in your hand matching the starter's suit — <b>1 pt</b></span></div>
+            <div class="rule-score" role="listitem"><span class="rule-score-name">His heels</span><span class="rule-score-desc">Jack turned as the starter — <b>2 pts</b> to the crib (dealer)</span></div>
+          </div>
+        </li>
+        <li><strong>Next deal.</strong> Scored cards are set aside and the starter is tucked under the stock. After six deals the last <strong>4 cards</strong> are turned up as a bonus hand, scored without a starter. A four-card flush still scores 4; nobs and heels do not apply.</li>
+        <li><strong>Tip.</strong> Feed the crib cards that work together — a pair, a 5, or cards that make 15 — and keep a balanced hand for the starter. The two cards dealt to the crib stay hidden until scoring.</li>
+      </ul>
+
+      <p class="rules-section-title" style="margin-top: 1.15rem;">Controls</p>
+      <ul class="rules-keys">
+        <li><kbd>Tap</kbd> / <kbd>Click</kbd> a hand card, then the crib — discard</li>
+        <li><kbd>Drag</kbd> — move a card between hand and crib</li>
+        <li><kbd>Double-click</kbd> / <kbd>Double-tap</kbd> — discard or return a card</li>
+        <li><kbd>Enter</kbd> / <kbd>Space</kbd> on stock — turn the starter</li>
+        <li><kbd>Esc</kbd> — close this panel</li>
+      </ul>
+      <button class="overlay-btn rules-cta" id="rules-close" type="button">Got It</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
