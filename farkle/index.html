@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#e9dcf9">
+  <title>Farkle — One Player</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="masthead">
+      <h1 class="logo">
+        <span class="logo-farkle">FARKLE</span>
+      </h1>
+      <div class="hud" aria-label="Game totals">
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="score">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Turn</span>
+          <span class="hud-value" id="turn">1</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">High Score</span>
+          <span class="hud-value" id="high-score" title="Fewest turns to reach 10,000">—</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="board">
+      <section class="play-panel" aria-label="Dice and controls">
+        <div class="turn-strip">
+          <span id="goal-label">Goal 10,000</span>
+          <span id="dice-left">6 dice in play</span>
+        </div>
+
+        <div class="dice-tray" id="dice-tray" role="group" aria-label="Dice"></div>
+
+        <p class="hint" id="hint">Roll all six dice to begin.</p>
+
+        <div class="turn-stats" aria-label="Turn scoring">
+          <div class="turn-stat">
+            <span class="stat-label">Held</span>
+            <span class="stat-value" id="held-score">0</span>
+          </div>
+          <div class="turn-stat">
+            <span class="stat-label">Selected</span>
+            <span class="stat-value" id="selected-score">0</span>
+          </div>
+          <div class="turn-stat turn-stat-total">
+            <span class="stat-label">Turn Total</span>
+            <span class="stat-value" id="turn-total">0</span>
+          </div>
+        </div>
+
+        <div class="progress" aria-hidden="true">
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="progress-labels">
+            <span id="progress-score">0</span>
+            <span>10,000</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="roll-btn" id="roll-btn" type="button">Roll Dice</button>
+          <button class="bank-btn" id="bank-btn" type="button" disabled>Bank Points</button>
+        </div>
+      </section>
+
+      <section class="scorecard" aria-label="Scoring guide">
+        <div class="scorecard-head" aria-hidden="true">Scoring Guide</div>
+
+        <div class="score-section">
+          <h2 class="section-title">Singles</h2>
+          <div class="guide-row">
+            <span class="guide-name"><span class="mini-die">1</span> Single one</span>
+            <span class="guide-value">100</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name"><span class="mini-die">5</span> Single five</span>
+            <span class="guide-value">50</span>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h2 class="section-title">Sets</h2>
+          <div class="guide-row">
+            <span class="guide-name">Three of a kind <small>(ones)</small></span>
+            <span class="guide-value">1,000</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Three of a kind <small>(two - six)</small></span>
+            <span class="guide-value">face × 100</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Four of a kind</span>
+            <span class="guide-value">1,000</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Five of a kind</span>
+            <span class="guide-value">2,000</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Six of a kind</span>
+            <span class="guide-value">3,000</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Straight <small>(one - six)</small></span>
+            <span class="guide-value">1,500</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Three pairs</span>
+            <span class="guide-value">1,500</span>
+          </div>
+          <div class="guide-row">
+            <span class="guide-name">Two triplets</span>
+            <span class="guide-value">2,500</span>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow" id="overlay-eyebrow">Game complete</p>
+      <h2 id="overlay-title">10,000!</h2>
+
+      <div class="final-scores">
+        <div class="final-score-item">
+          <span>Turns</span>
+          <strong id="final-turns">0</strong>
+        </div>
+        <div class="final-score-item">
+          <span>High Score</span>
+          <strong id="final-high-score">0</strong>
+          <small>fewest turns</small>
+        </div>
+      </div>
+
+      <figure class="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="roll-btn" id="play-again" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <p class="sr-only" id="live-region" aria-live="polite"></p>
+
+  <script src="script.js"></script>
+</body>
+</html>
