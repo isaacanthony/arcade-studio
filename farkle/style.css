@@ -390,9 +390,9 @@ button {
   min-height: calc(2.7em + 20px);
   margin-top: 12px;
   padding: 8px 12px;
-  color: var(--purple-dark);
-  background: #f0e6fc;
-  border: 2px dashed var(--line);
+  color: #374151;
+  background: #f3f4f6;
+  border: 2px dashed #9ca3af;
   border-radius: 7px;
   font-size: clamp(0.76rem, 1.4vw, 0.86rem);
   font-weight: 700;
@@ -405,10 +405,15 @@ button {
   max-width: 100%;
 }
 
+.hint.warning,
+.hint.success {
+  border-style: solid;
+}
+
 .hint.warning {
-  color: #9f1239;
-  background: #fde7ee;
-  border-color: #e7a4b8;
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #d97706;
 }
 
 .hint.success {

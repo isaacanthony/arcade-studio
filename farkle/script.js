@@ -52,7 +52,7 @@ const state = {
   rollTimer: null,
   faceTimer: null,
   pendingFarkleLoss: 0,
-  messageText: 'Roll all six dice to begin.',
+  messageText: 'Turn 1: Roll all six dice to begin.',
   messageTone: 'normal',
 };
 
@@ -97,7 +97,7 @@ function init() {
       rollDice();
     } else if (state.phase === 'awaiting-keep') {
       rollAgain();
-    } else if (state.phase === 'farkled') {
+    } else if (state.phase === 'farkled' || state.phase === 'banked') {
       nextTurn();
     }
   });
@@ -123,7 +123,7 @@ function resetGame() {
   state.phase = 'ready';
   state.isRolling = false;
   state.pendingFarkleLoss = 0;
-  setMessage('Roll all six dice to begin.', 'normal');
+  setMessage('Turn 1: Roll all six dice to begin.', 'normal');
 
   overlay.classList.add('hidden');
   appEl.inert = false;
@@ -132,7 +132,7 @@ function resetGame() {
   clearConfetti();
   updateUI();
   rollBtn.focus({ preventScroll: true });
-  announce('New game. Roll six dice to begin.');
+  announce('New game. Turn 1. Roll all six dice to begin.');
 }
 
 function prepareNextTurn() {
@@ -148,11 +148,11 @@ function prepareNextTurn() {
 }
 
 function nextTurn() {
-  if (state.phase !== 'farkled') return;
+  if (state.phase !== 'farkled' && state.phase !== 'banked') return;
 
   state.turn += 1;
   prepareNextTurn();
-  setMessage(`Turn ${state.turn}: roll all six dice.`, 'normal');
+  setMessage(`Turn ${state.turn}: Roll all six dice.`, 'normal');
   updateUI();
   rollBtn.focus({ preventScroll: true });
   announce(`Turn ${state.turn}. Roll all six dice.`);
@@ -265,7 +265,7 @@ function performRoll(indices, hotDice) {
 
   state.isRolling = true;
   state.phase = 'rolling';
-  setMessage(hotDice ? 'Hot dice! Rolling all six again…' : 'Rolling…', 'normal');
+  setMessage(hotDice ? 'Hot dice! Rolling all six dice again.' : 'Rolling…', 'normal');
   updateUI();
 
   if (!prefersReducedMotion()) {
@@ -295,31 +295,25 @@ function performRoll(indices, hotDice) {
       state.pendingFarkleLoss = lost;
       state.turnScore = 0;
       state.phase = 'farkled';
-      setMessage(
-        lost > 0
-          ? `Farkle! You lose the ${formatPoints(lost)} points banked this turn.`
-          : 'Farkle! Better luck next turn.',
-        'warning'
-      );
+      const farkleMessage = lost > 0
+        ? `FARKLE! Lost ${formatPoints(lost)} banked points.`
+        : 'FARKLE!';
+      setMessage(farkleMessage, 'warning');
       updateUI();
-      announce(
-        lost > 0
-          ? `Farkle! You lose ${lost} points from this turn. Press Next Turn.`
-          : 'Farkle! Press Next Turn.'
-      );
+      announce(farkleMessage);
       return;
     }
 
     state.phase = 'awaiting-keep';
     if (hotDice) {
-      setMessage('Hot dice! All six dice rolled — pick a scoring combination to set aside.', 'success');
+      setMessage('Pick a scoring combination to keep.', 'normal');
     } else if (indices.length === 1) {
-      setMessage('Last die! Pick it if it scores, or bank your points.', 'normal');
+      setMessage('Last die! Pick it or bank your points.', 'normal');
     } else {
-      setMessage('Pick a scoring combination to set aside. Then roll again or bank.', 'normal');
+      setMessage('Pick a scoring combination to keep.', 'normal');
     }
     updateUI();
-    announce(`Rolled ${rolledValues.join(', ')}. Pick dice to set aside.`);
+    announce(`Rolled ${rolledValues.join(', ')}. Pick dice to keep.`);
   }, ROLL_ANIMATION_MS);
 }
 
@@ -331,14 +325,14 @@ function toggleDie(index) {
 
   const selection = selectionInfo();
   if (selection.empty) {
-    setMessage('Pick a scoring combination to set aside. Then roll again or bank.', 'normal');
+    setMessage('Pick a scoring combination to keep.', 'normal');
   } else if (selection.valid) {
     setMessage(
-      `Selected dice score ${formatPoints(selection.score)}. Roll again or bank your points.`,
+      'Roll again or bank your points.',
       'normal'
     );
   } else {
-    setMessage('That selection does not score. Choose only 1s, 5s, or valid combinations.', 'warning');
+    setMessage('That selection does not score. Choose only 1s, 5s, or valid combinations.', 'invalid');
   }
 
   updateUI();
@@ -359,9 +353,6 @@ function bankPoints() {
   if (amount <= 0) return;
 
   state.total += amount;
-  state.turnScore = 0;
-  state.selected.fill(false);
-  state.kept.fill(false);
 
   if (state.total >= GOAL) {
     setMessage(`Banked ${formatPoints(amount)} — you reached 10,000!`, 'success');
@@ -369,12 +360,11 @@ function bankPoints() {
     return;
   }
 
-  state.turn += 1;
-  prepareNextTurn();
-  setMessage(`Banked ${formatPoints(amount)}. Turn ${state.turn}: roll all six dice.`, 'success');
+  state.phase = 'banked';
+  setMessage(`Banked ${formatPoints(amount)}.`, 'success');
   updateUI();
   rollBtn.focus({ preventScroll: true });
-  announce(`Banked ${amount} points. Total ${state.total}. Turn ${state.turn}.`);
+  announce(`Banked ${amount} points. Total ${state.total}. Press Next Turn.`);
 }
 
 /* ------------------------------------------------------------
@@ -520,7 +510,7 @@ function renderDice() {
     if (state.kept[index]) {
       const badge = document.createElement('span');
       badge.className = 'die-badge';
-      badge.textContent = 'HELD';
+      badge.textContent = 'KEPT';
       die.appendChild(badge);
     } else if (state.selected[index]) {
       const badge = document.createElement('span');
@@ -538,7 +528,7 @@ function describeDie(index) {
   const value = state.dice[index];
   const face = value === 0 ? 'not rolled' : `showing ${value}`;
   let extra = '';
-  if (state.kept[index]) extra = ', held';
+  if (state.kept[index]) extra = ', kept';
   else if (state.selected[index]) extra = ', selected';
   return `Die ${index + 1}, ${face}${extra}`;
 }
@@ -571,6 +561,7 @@ function renderHint() {
   hintEl.textContent = '';
   hintEl.className = 'hint';
   if (state.messageTone === 'warning') hintEl.classList.add('warning');
+  if (state.messageTone === 'invalid') hintEl.classList.add('invalid');
   if (state.messageTone === 'success') hintEl.classList.add('success');
 
   const sentences = state.messageText.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [state.messageText];
@@ -645,6 +636,10 @@ function updateControls() {
       bankBtn.disabled = !canBank;
       break;
     case 'farkled':
+      rollBtn.textContent = 'Next Turn';
+      rollBtn.disabled = false;
+      break;
+    case 'banked':
       rollBtn.textContent = 'Next Turn';
       rollBtn.disabled = false;
       break;
