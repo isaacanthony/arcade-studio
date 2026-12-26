@@ -48,6 +48,17 @@
             justify-content: center;
             font-size: 44px;
         }
+        .game-2048 .game-icon {
+            background: #edc22e;
+            color: #fff9ed;
+            padding: 0;
+            font-size: 1.25rem;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            text-align: center;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+        }
         .breakout .game-icon {
             background: linear-gradient(135deg, #22d3ee, #4338ca);
         }
@@ -134,6 +145,10 @@
 <body>
     <div class="container">
         <div class="games-grid">
+            <a href="./2048/" class="game-card game-2048">
+                <div class="game-icon" aria-hidden="true">2048</div>
+                <div class="game-title">2048</div>
+            </a>
             <a href="./breakout/" class="game-card breakout">
                 <div class="game-icon">🧱</div>
                 <div class="game-title">Breakout</div>

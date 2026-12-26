@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0c0b">
+  <title>2048</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="stat score-card">
+        <span class="stat-label">Score</span>
+        <strong class="stat-value" id="score">0</strong>
+      </div>
+      <div class="stat best-card">
+        <span class="stat-label">Best</span>
+        <strong class="stat-value" id="best">—</strong>
+      </div>
+      <button class="pause-btn" id="pause-button" type="button">Pause</button>
+    </header>
+
+    <main class="stage">
+      <div
+        class="board"
+        id="board"
+        role="application"
+        tabindex="0"
+        aria-label="2048 board. Swipe or use arrow keys to move the tiles."
+      >
+        <div class="grid-bg" id="grid-bg" aria-hidden="true">
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+          <div class="grid-cell"></div>
+        </div>
+        <div class="tiles" id="tiles" aria-hidden="true"></div>
+        <div class="win-banner" id="win-banner" aria-hidden="true" hidden>
+          <strong>2048!</strong>
+          <span>Keep going for a higher tile.</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <p class="sr-only" id="status" aria-live="polite"></p>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <p class="overlay-eyebrow" id="overlay-eyebrow">No moves left</p>
+      <h2 id="overlay-title">Game Over</h2>
+      <div class="score-row">
+        <div class="score-item">
+          <span>Score</span>
+          <strong id="final-score">0</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+      <p class="record" id="record-message" hidden>New High Score</p>
+
+      <figure class="score-chart" id="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="overlay-btn" id="overlay-action" type="button">New Game</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
