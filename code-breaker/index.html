@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#071321">
+  <title>Code Breaker</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app" id="app">
+    <h1 class="sr-only">Code Breaker</h1>
+
+    <header class="top-bar">
+      <div class="stats" role="group" aria-label="Game stats">
+        <div class="stat stat-time" id="time-stat">
+          <span class="stat-label"><span class="pulse-dot" aria-hidden="true"></span>Time</span>
+          <strong class="stat-value" id="time" role="timer">0:00.0</strong>
+        </div>
+        <div class="stat stat-best">
+          <span class="stat-label">Best</span>
+          <strong class="stat-value" id="best">—</strong>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="hint-btn" class="top-btn top-btn-secondary" type="button">Hint</button>
+        <button id="new-game-btn" class="top-btn top-btn-primary" type="button">New Game</button>
+      </div>
+    </header>
+
+    <main class="game">
+      <section class="cipher-card" id="cipher-card" aria-label="Cipher quote">
+        <div class="quote" id="quote"></div>
+      </section>
+
+      <section class="decoder" aria-label="Letter decoder">
+        <div class="keyboard-section" aria-label="Virtual keyboard">
+          <div class="keyboard" id="keyboard" role="group" aria-label="Choose the real letter"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay hidden" id="win-overlay" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="overlay-card">
+      <h2 class="overlay-title" id="win-title">
+        <span class="overlay-emoji" aria-hidden="true">🔓</span>
+        <span>Decoded!</span>
+      </h2>
+      <p class="overlay-author" id="win-author"></p>
+
+      <div class="result-row result-row-split">
+        <div class="result-item">
+          <span>Your time</span>
+          <strong id="win-score">0:00.0</strong>
+        </div>
+        <div class="result-item">
+          <span>Best time</span>
+          <strong id="win-best">—</strong>
+        </div>
+      </div>
+
+      <p class="record" id="record-message" hidden>New best time!</p>
+
+      <figure class="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button id="play-again-btn" class="primary-btn" type="button">New Game</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
