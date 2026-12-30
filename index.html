@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Arcade Studio</title>
     <style>
         * {
@@ -14,11 +14,36 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: #000;
             min-height: 100vh;
-            padding: 20px 16px;
+            overflow: hidden;
+            touch-action: none;
         }
         .container {
-            max-width: 100%;
-            margin: 0 auto;
+            width: 100%;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        .pagination-wrapper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 40px;
+            overflow: hidden;
+        }
+        .pagination-track {
+            display: flex;
+            height: 100%;
+            transition: transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+            will-change: transform;
+        }
+        .pagination-track.no-transition {
+            transition: none;
+        }
+        .page {
+            min-width: 100%;
+            height: 100%;
+            padding: 20px 16px;
         }
         .games-grid {
             display: grid;
@@ -28,7 +53,7 @@
         .game-card {
             background: #1c1c1e;
             border-radius: 16px;
-            padding: 8px 8px;
+            padding: 8px;
             text-align: center;
             text-decoration: none;
             color: inherit;
@@ -58,6 +83,9 @@
             letter-spacing: -0.02em;
             text-align: center;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+        }
+        .game-aqua-rings .game-icon {
+            background: linear-gradient(135deg, #22d3ee, #0e7490);
         }
         .breakout .game-icon {
             background: linear-gradient(135deg, #22d3ee, #4338ca);
@@ -98,6 +126,10 @@
         .fan-solitaire .game-icon {
             background: #fde047;
         }
+        .getting-over-it .game-icon {
+            background: linear-gradient(160deg, #fbbf24 0%, #c2410c 52%, #3b1d12 100%);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+        }
         .farkle .game-icon {
             background: linear-gradient(135deg, #a855f7, #6b21a8);
         }
@@ -109,6 +141,10 @@
         }
         .flappy-bird .game-icon {
             background: linear-gradient(135deg, #4ade80, #22c55e);
+        }
+        .minesweeper .game-icon {
+            background: #c0c0c0;
+            box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #808080;
         }
         .helicopter-game .game-icon {
             background: linear-gradient(135deg, #e0f2fe, #7dd3fc);
@@ -141,90 +177,213 @@
             line-height: 1.2;
             word-break: keep-all;
         }
+        .pagination-dots {
+            position: absolute;
+            bottom: 24px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            z-index: 10;
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #48484a;
+            transition: background 0.2s;
+            pointer-events: none;
+        }
+        .dot.active {
+            background: #fff;
+        }
     </style>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 </head>
 <body>
     <div class="container">
-        <div class="games-grid">
-            <a href="./2048/" class="game-card game-2048">
-                <div class="game-icon" aria-hidden="true">2048</div>
-                <div class="game-title">2048</div>
-            </a>
-            <a href="./breakout/" class="game-card breakout">
-                <div class="game-icon">🧱</div>
-                <div class="game-title">Breakout</div>
-            </a>
-            <a href="./bubble-blaster/" class="game-card bubble-blaster">
-                <div class="game-icon">🫧</div>
-                <div class="game-title">Bubble Blaster</div>
-            </a>
-            <a href="./calculation/" class="game-card calculation">
-                <div class="game-icon">🧮</div>
-                <div class="game-title">Calculation</div>
-            </a>
-            <a href="./celeb-who/" class="game-card celeb-who">
-                <div class="game-icon"><span class="emoji"><span class="emoji-base">👤</span></span></div>
-                <div class="game-title">Celeb Who</div>
-            </a>
-            <a href="./code-breaker/" class="game-card code-breaker">
-                <div class="game-icon" aria-hidden="true">🔐</div>
-                <div class="game-title">Code Breaker</div>
-            </a>
-            <a href="./cribbage-solitaire/" class="game-card cribbage-solitaire">
-                <div class="game-icon">🃏</div>
-                <div class="game-title">Cribbage Solitaire</div>
-            </a>
-            <a href="./fan-solitaire/" class="game-card fan-solitaire">
-                <div class="game-icon">🪭</div>
-                <div class="game-title">Fan Solitaire</div>
-            </a>
-            <a href="./farkle/" class="game-card farkle">
-                <div class="game-icon">🎲</div>
-                <div class="game-title">Farkle</div>
-            </a>
-            <a href="./fruit-crush/" class="game-card fruit-crush">
-                <div class="game-icon">🍇</div>
-                <div class="game-title">Fruit Crush</div>
-            </a>
-            <a href="./flappy-bird/" class="game-card flappy-bird">
-                <div class="game-icon">🐦</div>
-                <div class="game-title">Flappy Bird</div>
-            </a>
-            <a href="./helicopter-game/" class="game-card helicopter-game">
-                <div class="game-icon">🚁</div>
-                <div class="game-title">Helicopter Game</div>
-            </a>
-            <a href="./memory-match/" class="game-card memory-match">
-                <div class="game-icon">🧠</div>
-                <div class="game-title">Memory Match</div>
-            </a>
-            <a href="./peg-solitaire/" class="game-card peg-solitaire">
-                <div class="game-icon">♟️</div>
-                <div class="game-title">Peg Solitaire</div>
-            </a>
-            <a href="./rush-hour/" class="game-card rush-hour">
-                <div class="game-icon">🚦</div>
-                <div class="game-title">Rush Hour</div>
-            </a>
-            <a href="./slide-puzzle/" class="game-card slide-puzzle">
-                <div class="game-icon">🧩</div>
-                <div class="game-title">Slide Puzzle</div>
-            </a>
-            <a href="./solitaire/" class="game-card solitaire">
-                <div class="game-icon">♠️</div>
-                <div class="game-title">Solitaire</div>
-            </a>
-            <a href="./wordle/" class="game-card wordle">
-                <div class="game-icon">📝</div>
-                <div class="game-title">Wordle</div>
-            </a>
-            <a href="./yahtzee/" class="game-card yahtzee">
-                <div class="game-icon">🎲</div>
-                <div class="game-title">Yahtzee</div>
-            </a>
+        <div class="pagination-wrapper">
+            <div class="pagination-track" id="track">
+                <div class="page">
+                    <div class="games-grid">
+                        <a href="./2048/" class="game-card game-2048">
+                            <div class="game-icon" aria-hidden="true">2048</div>
+                            <div class="game-title">2048</div>
+                        </a>
+                        <a href="./aqua-rings/" class="game-card game-aqua-rings">
+                            <div class="game-icon">🛟</div>
+                            <div class="game-title">Aqua Rings</div>
+                        </a>
+                        <a href="./breakout/" class="game-card breakout">
+                            <div class="game-icon">🧱</div>
+                            <div class="game-title">Breakout</div>
+                        </a>
+                        <a href="./bubble-blaster/" class="game-card bubble-blaster">
+                            <div class="game-icon">🫧</div>
+                            <div class="game-title">Bubble Blaster</div>
+                        </a>
+                        <a href="./calculation/" class="game-card calculation">
+                            <div class="game-icon">🧮</div>
+                            <div class="game-title">Calculation</div>
+                        </a>
+                        <a href="./celeb-who/" class="game-card celeb-who">
+                            <div class="game-icon"><span class="emoji"><span class="emoji-base">👤</span></span></div>
+                            <div class="game-title">Celeb Who</div>
+                        </a>
+                        <a href="./code-breaker/" class="game-card code-breaker">
+                            <div class="game-icon" aria-hidden="true">🔐</div>
+                            <div class="game-title">Code Breaker</div>
+                        </a>
+                        <a href="./cribbage-solitaire/" class="game-card cribbage-solitaire">
+                            <div class="game-icon">🃏</div>
+                            <div class="game-title">Cribbage Solitaire</div>
+                        </a>
+                        <a href="./fan-solitaire/" class="game-card fan-solitaire">
+                            <div class="game-icon">🪭</div>
+                            <div class="game-title">Fan Solitaire</div>
+                        </a>
+                        <a href="./farkle/" class="game-card farkle">
+                            <div class="game-icon">🎲</div>
+                            <div class="game-title">Farkle</div>
+                        </a>
+                        <a href="./flappy-bird/" class="game-card flappy-bird">
+                            <div class="game-icon">🐦</div>
+                            <div class="game-title">Flappy Bird</div>
+                        </a>
+                        <a href="./fruit-crush/" class="game-card fruit-crush">
+                            <div class="game-icon">🍇</div>
+                            <div class="game-title">Fruit Crush</div>
+                        </a>
+                        <a href="./getting-over-it/" class="game-card getting-over-it">
+                            <div class="game-icon">⛰️</div>
+                            <div class="game-title">Getting Over It</div>
+                        </a>
+                        <a href="./helicopter-game/" class="game-card helicopter-game">
+                            <div class="game-icon">🚁</div>
+                            <div class="game-title">Helicopter Game</div>
+                        </a>
+                        <a href="./memory-match/" class="game-card memory-match">
+                            <div class="game-icon">🧠</div>
+                            <div class="game-title">Memory Match</div>
+                        </a>
+                        <a href="./minesweeper/" class="game-card minesweeper">
+                            <div class="game-icon">💣</div>
+                            <div class="game-title">Mine Sweeper</div>
+                        </a>
+                        <a href="./peg-solitaire/" class="game-card peg-solitaire">
+                            <div class="game-icon">♟️</div>
+                            <div class="game-title">Peg Solitaire</div>
+                        </a>
+                        <a href="./rush-hour/" class="game-card rush-hour">
+                            <div class="game-icon">🚦</div>
+                            <div class="game-title">Rush Hour</div>
+                        </a>
+                        <a href="./slide-puzzle/" class="game-card slide-puzzle">
+                            <div class="game-icon">🧩</div>
+                            <div class="game-title">Slide Puzzle</div>
+                        </a>
+                        <a href="./solitaire/" class="game-card solitaire">
+                            <div class="game-icon">♠️</div>
+                            <div class="game-title">Solitaire</div>
+                        </a>
+                    </div>
+                </div>
+                <div class="page">
+                    <div class="games-grid">
+                        <a href="./wordle/" class="game-card wordle">
+                            <div class="game-icon">📝</div>
+                            <div class="game-title">Wordle</div>
+                        </a>
+                        <a href="./yahtzee/" class="game-card yahtzee">
+                            <div class="game-icon">🎲</div>
+                            <div class="game-title">Yahtzee</div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="pagination-dots" id="dots">
+            <div class="dot active" data-index="0"></div>
+            <div class="dot" data-index="1"></div>
         </div>
     </div>
+    <script>
+        (function() {
+            const track = document.getElementById('track');
+            const dots = document.querySelectorAll('.dot');
+            const pages = document.querySelectorAll('.page');
+            let currentPage = 0;
+            const totalPages = pages.length;
+            
+            track.classList.add('no-transition');
+            track.style.transform = `translateX(-${currentPage * 100}%)`;
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentPage);
+            });
+            
+            // Re-enable transitions after first paint
+            requestAnimationFrame(() => {
+                track.classList.remove('no-transition');
+            });
+            
+            function setPage(index, animate = true) {
+                if (index < 0 || index >= totalPages) return;
+                currentPage = index;
+                track.style.transition = animate ? '' : 'none';
+                track.style.transform = `translateX(-${index * 100}%)`;
+                dots.forEach((dot, i) => {
+                    dot.classList.toggle('active', i === index);
+                });
+            }
+            
+            // Touch/swipe handling
+            let startX = 0;
+            let currentX = 0;
+            let isDragging = false;
+            
+            track.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
+                isDragging = false;
+            }, { passive: true });
+            
+            track.addEventListener('touchmove', (e) => {
+                if (startX === 0) return;
+                currentX = e.touches[0].clientX;
+                const diff = currentX - startX;
+                
+                // If moved more than 10px, it's a swipe
+                if (Math.abs(diff) > 10) {
+                    isDragging = true;
+                    const offset = -currentPage * window.innerWidth + diff;
+                    track.style.transition = 'none';
+                    track.style.transform = `translateX(${offset}px)`;
+                }
+            }, { passive: true });
+            
+            track.addEventListener('touchend', (e) => {
+                if (!isDragging || startX === 0) return;
+                
+                const diff = currentX - startX;
+                const threshold = 50;
+                
+                // Prevent the tap from triggering the link
+                e.preventDefault();
+                
+                if (diff < -threshold && currentPage < totalPages - 1) {
+                    setPage(currentPage + 1);
+                } else if (diff > threshold && currentPage > 0) {
+                    setPage(currentPage - 1);
+                } else {
+                    setPage(currentPage);
+                }
+                
+                startX = 0;
+                currentX = 0;
+                isDragging = false;
+            });
+        })();
+    </script>
 </body>
 </html>
