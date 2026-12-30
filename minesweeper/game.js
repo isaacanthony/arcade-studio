@@ -102,6 +102,7 @@ function init() {
   faceBtn.textContent = '🙂';
   overlayEl.hidden = true;
   recordMessageEl.hidden = true;
+  removeConfetti();
   
   // Create empty board
   for (let i = 0; i < BOARD_SIZE; i++) {
@@ -290,6 +291,10 @@ function toggleFlag(row, col) {
   
   updateMineCount();
   updateStatus();
+
+  if (!gameOver && checkWin()) {
+    winGame();
+  }
 }
 
 function updateMineCount() {
@@ -342,13 +347,17 @@ function handleClick(row, col) {
   updateStatus();
   
   if (checkWin()) {
-    gameOver = true;
-    faceBtn.textContent = '😎';
-    clearInterval(timerInterval);
-    timerInterval = null;
-    updateStatus();
-    finishGame();
+    winGame();
   }
+}
+
+function winGame() {
+  gameOver = true;
+  faceBtn.textContent = '😎';
+  clearInterval(timerInterval);
+  timerInterval = null;
+  updateStatus();
+  finishGame();
 }
 
 function bucketCountFor(min, max, step) {
@@ -481,10 +490,40 @@ function finishGame() {
 
   finalScoreEl.textContent = formatTime(score);
   finalBestEl.textContent = formatTime(bestTime === null ? score : bestTime);
-  recordMessageEl.hidden = !(isNewBest && previousBest !== null);
+  const showConfetti = isNewBest && previousBest !== null;
+  recordMessageEl.hidden = !showConfetti;
 
   overlayEl.hidden = false;
   window.requestAnimationFrame(() => overlayNewGameBtn.focus());
+  if (showConfetti) launchConfetti();
+}
+
+function launchConfetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const colors = ['#e8c77a', '#f7e2ad', '#c0392b', '#27ae60', '#3b82f6', '#e91e63', '#f39c12'];
+  const confettiCount = 70;
+
+  for (let i = 0; i < confettiCount; i += 1) {
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti';
+    confetti.style.left = `${Math.random() * 100}vw`;
+    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+    confetti.style.animationDelay = `${Math.random() * 0.5}s`;
+    confetti.style.animationDuration = `${2 + Math.random() * 2}s`;
+    const size = 6 + Math.random() * 8;
+    confetti.style.width = `${size}px`;
+    confetti.style.height = `${size}px`;
+    confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    document.body.appendChild(confetti);
+
+    window.setTimeout(() => confetti.remove(), 4200);
+  }
+}
+
+function removeConfetti() {
+  document.querySelectorAll('.confetti').forEach((el) => el.remove());
 }
 
 function revealCell(row, col) {
@@ -520,7 +559,8 @@ function revealAll() {
 function checkWin() {
   for (let i = 0; i < BOARD_SIZE; i++) {
     for (let j = 0; j < BOARD_SIZE; j++) {
-      if (!board[i][j].mine && !board[i][j].revealed) {
+      const cell = board[i][j];
+      if (cell.mine ? !cell.flagged : !cell.revealed) {
         return false;
       }
     }

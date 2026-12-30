@@ -889,6 +889,7 @@
   }
 
   function resetGame() {
+    removeConfetti();
     makeRings();
     started = false;
     playing = false;
@@ -904,7 +905,9 @@
   function win() {
     playing = false;
     const ms = elapsedMs;
-    const better = bestTime === null || ms < bestTime;
+    const previousBest = bestTime;
+    const better = previousBest === null || ms < previousBest;
+    const showConfetti = better && previousBest !== null;
     if (better) {
       bestTime = ms;
       try { localStorage.setItem('aqua-rings-best', String(ms)); } catch (e) {}
@@ -922,7 +925,36 @@
     document.querySelectorAll('.nozzle-container').forEach(n => n.style.display = 'none');
     
     document.getElementById('win-overlay').classList.remove('hidden');
+    if (showConfetti) launchConfetti();
     liveRegion.textContent = 'Complete! All rings landed in ' + fmtShort(ms);
+  }
+
+  function launchConfetti() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const colors = ['#e8c77a', '#f7e2ad', '#c0392b', '#27ae60', '#3b82f6', '#e91e63', '#f39c12'];
+    const confettiCount = 70;
+
+    for (let i = 0; i < confettiCount; i += 1) {
+      const confetti = document.createElement('div');
+      confetti.className = 'confetti';
+      confetti.style.left = `${Math.random() * 100}vw`;
+      confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+      confetti.style.animationDelay = `${Math.random() * 0.5}s`;
+      confetti.style.animationDuration = `${2 + Math.random() * 2}s`;
+      const size = 6 + Math.random() * 8;
+      confetti.style.width = `${size}px`;
+      confetti.style.height = `${size}px`;
+      confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      document.body.appendChild(confetti);
+
+      window.setTimeout(() => confetti.remove(), 4200);
+    }
+  }
+
+  function removeConfetti() {
+    document.querySelectorAll('.confetti').forEach((el) => el.remove());
   }
 
   // ---------- init ----------
