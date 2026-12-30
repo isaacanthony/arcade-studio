@@ -65,6 +65,16 @@
   const HAMMER_R = 20;
   const ROD_LEN = 236;
   const ANCHOR_Y = -38;
+  // The hammer is a rigid object of constant size, gripped at two fixed
+  // points on its shaft. The hands never slide along it: only the two arms
+  // fold and extend at the shoulders and elbows.
+  const HAMMER_LEN = 152;
+  const GRIP_TO_HEAD = 128;        // fixed grip-centre to hammer-head distance
+  const BUTT_BACK = HAMMER_LEN - GRIP_TO_HEAD;
+  const HAND_GAP = 22;             // fixed spacing between the two hands
+  const ARM_UPPER = 68;
+  const ARM_FORE = 76;
+  const ARM_REACH = ARM_UPPER + ARM_FORE;
   const GRAVITY = 1750;
   const FIXED_DT = 1 / 120;
   const START_CENTER_Y = GROUND_Y - BODY_R;
@@ -216,7 +226,7 @@
     twBackR: [[3008, -1010], [3052, -1124], [3132, -1188], [3214, -1152], [3238, -1044], [3192, -936], [3104, -914]],
     twTopR: [[3088, -1170], [3124, -1256], [3196, -1302], [3262, -1272], [3274, -1186], [3228, -1108], [3150, -1098]],
     twBirdBody: [[2368, -986], [2392, -1058], [2448, -1104], [2508, -1108], [2556, -1082], [2578, -1044], [2548, -1010], [2500, -988], [2456, -962], [2408, -952]],
-    twBirdBeak: [[2520, -1086], [2620, -1032], [2600, -1012], [2556, -1014], [2496, -1046]],
+    twBirdBeak: [[2504, -1088], [2642, -1028], [2620, -1000], [2548, -1002], [2488, -1044]],
   };
 
   function makeAuthSolid(points, tier, name) {
@@ -409,6 +419,9 @@
   const BODY_MAX_SPEED = 1900; // px/s in free flight
   const ARM_RELEASE_EPS = 3;   // cursor pixels past the head needed to let go
   const arm = { grabbed: false, gx: 0, gy: 0, gnx: 0, gny: -1, gsolid: null };
+  // Last rendered hammer angle, used to keep the fixed grip's IK branch
+  // continuous when the hammer is pulled close to the body.
+  let hammerVisualAngle = -0.86;
 
   function resetArm() {
     arm.grabbed = false;
@@ -434,6 +447,7 @@
     hammer.y = a.y + Math.sin(ang) * ROD_LEN;
     hammer.vx = 0;
     hammer.vy = 0;
+    hammerVisualAngle = ang;
     aim.x = hammer.x;
     aim.y = hammer.y;
     aim.active = false;
@@ -912,7 +926,7 @@
     saveBest();
     ui.winTime.textContent = formatTime(timeSec);
     ui.winFalls.textContent = String(falls);
-    ui.winElevation.textContent = `+${Math.round(elev)} m`;
+    ui.winElevation.textContent = `${Math.round(elev)}m`;
     ui.winMessage.textContent = pick(WIN_MESSAGES);
     ui.winBest.textContent = isNewBest
       ? (best.falls === falls ? 'A new best climb!' : 'New best time!')
@@ -1047,13 +1061,12 @@
   function pauseGame() {
     if (state !== 'playing') return;
     state = 'paused';
-    document.getElementById('pause-elevation').textContent = `+${Math.round(elevationMeters())} m`;
+    document.getElementById('pause-elevation').textContent = `${Math.round(elevationMeters())}m`;
     document.getElementById('pause-time').textContent = formatTime(elapsed);
     document.getElementById('pause-falls').textContent = String(falls);
     ui.pauseOverlay.classList.remove('hidden');
     activeTouches.clear();
     controlPointerId = null;
-    gesture = null;
   }
 
   function resumeGame() {
@@ -1128,12 +1141,6 @@
     shell.classList.remove('is-manual');
   }
 
-  function setCameraManual() {
-    if (camera.mode === 'manual') return;
-    camera.mode = 'manual';
-    shell.classList.add('is-manual');
-  }
-
   function recenterCamera() {
     camera.zoom = camera.baseZoom;
     camera.userZoomed = false;
@@ -1183,11 +1190,10 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Input — mouse steers the hammer; one finger steers, two fingers pan/zoom.
+  // Input — mouse or a single finger steers the hammer.
   // ---------------------------------------------------------------------------
   const activeTouches = new Map();
   let controlPointerId = null;
-  let gesture = null;
   let lastTouchTime = -1e9;
   let mouseDown = false;
   let latestPointerDebug = null;
@@ -1199,7 +1205,6 @@
   function resetPointerTargetToAim() {
     activeTouches.clear();
     controlPointerId = null;
-    gesture = null;
     mouseDown = false;
     pointerAim.active = false;
   }
@@ -1232,39 +1237,6 @@
     if (viaTouch) lastTouchTime = performance.now();
   }
 
-  function beginGesture() {
-    const pts = Array.from(activeTouches.values());
-    if (pts.length < 2) return null;
-    const p0 = pts[0];
-    const p1 = pts[1];
-    const cx = (p0.x + p1.x) / 2;
-    const cy = (p0.y + p1.y) / 2;
-    return {
-      cx,
-      cy,
-      dist: Math.max(24, Math.hypot(p1.x - p0.x, p1.y - p0.y)),
-      zoom: camera.zoom,
-      world: screenToWorld(cx, cy),
-    };
-  }
-
-  function applyGesture(g) {
-    const pts = Array.from(activeTouches.values());
-    if (pts.length < 2 || !g) return;
-    const p0 = pts[0];
-    const p1 = pts[1];
-    const dist = Math.max(1, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-    const cx = (p0.x + p1.x) / 2;
-    const cy = (p0.y + p1.y) / 2;
-    const nextZoom = clamp(g.zoom * (dist / g.dist), MIN_ZOOM, MAX_ZOOM);
-    camera.zoom = nextZoom;
-    camera.userZoomed = true;
-    camera.x = g.world.x - (cx - viewW / 2) / nextZoom;
-    camera.y = g.world.y - (cy - viewH / 2) / nextZoom;
-    setCameraManual();
-    clampCamera();
-  }
-
   canvas.addEventListener('pointerdown', (e) => {
     if (state !== 'playing') return;
     e.preventDefault();
@@ -1280,19 +1252,12 @@
       return;
     }
 
+    // One finger steers. Any extra fingers are ignored so the controlling
+    // touch keeps working uninterrupted.
+    if (controlPointerId !== null) return;
     activeTouches.set(e.pointerId, p);
-    if (activeTouches.size === 1) {
-      controlPointerId = e.pointerId;
-      gesture = null;
-      steerAt(p.x, p.y, true);
-    } else if (activeTouches.size === 2) {
-      lastTouchTime = performance.now();
-      controlPointerId = null;
-      gesture = beginGesture();
-      pointerAim.active = false;
-      camera.mode = 'manual';
-      shell.classList.add('is-manual');
-    }
+    controlPointerId = e.pointerId;
+    steerAt(p.x, p.y, true);
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -1312,10 +1277,7 @@
     t.x = p.x;
     t.y = p.y;
 
-    if (activeTouches.size >= 2) {
-      if (!gesture) gesture = beginGesture();
-      applyGesture(gesture);
-    } else if (controlPointerId === e.pointerId) {
+    if (controlPointerId === e.pointerId) {
       steerAt(p.x, p.y, true);
     }
   });
@@ -1327,16 +1289,10 @@
     }
     if (!activeTouches.has(e.pointerId)) return;
     activeTouches.delete(e.pointerId);
-    if (activeTouches.size >= 2) {
-      gesture = beginGesture();
+    if (controlPointerId === e.pointerId) {
       controlPointerId = null;
-    } else {
-      // Do not hand control to the surviving finger of a pinch gesture. Lift
-      // everything, then touch again to steer.
-      gesture = null;
-      controlPointerId = null;
+      pointerAim.active = false;
     }
-    if (controlPointerId === null) pointerAim.active = false;
   }
 
   canvas.addEventListener('pointerup', releasePointer);
@@ -4708,14 +4664,15 @@
   }
 
   function drawArm(shoulder, hand, far) {
-    const l1 = 33;
-    const l2 = 33.5;
+    const l1 = ARM_UPPER;
+    const l2 = ARM_FORE;
     const dx = hand.x - shoulder.x;
     const dy = hand.y - shoulder.y;
-    const d = Math.max(1, Math.hypot(dx, dy));
-    const reach = Math.min(d, l1 + l2 - 0.5);
-    const ux = dx / d;
-    const uy = dy / d;
+    const d = Math.hypot(dx, dy);
+    const maxReach = l1 + l2 - 0.6;
+    const reach = clamp(d, Math.abs(l1 - l2) + 2, maxReach);
+    const ux = d > 1e-4 ? dx / d : 1;
+    const uy = d > 1e-4 ? dy / d : 0;
     const a = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach);
     const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     const bx = shoulder.x + ux * a;
@@ -4724,7 +4681,16 @@
     const py = ux;
     const e1 = { x: bx + px * h, y: by + py * h };
     const e2 = { x: bx - px * h, y: by - py * h };
-    const elbow = e1.y > e2.y ? e1 : e2;
+    // Let elbows hang down and flare slightly away from the body, like
+    // relaxed shoulders, instead of winging up around the head.
+    const side = shoulder.x < body.x ? -1 : 1;
+    const score1 = (e1.y - shoulder.y) + (e1.x - shoulder.x) * side * 0.45;
+    const score2 = (e2.y - shoulder.y) + (e2.x - shoulder.x) * side * 0.45;
+    const elbow = score1 >= score2 ? e1 : e2;
+    const end = {
+      x: shoulder.x + ux * reach,
+      y: shoulder.y + uy * reach,
+    };
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -4735,7 +4701,7 @@
     ctx.beginPath();
     ctx.moveTo(shoulder.x, shoulder.y);
     ctx.lineTo(elbow.x, elbow.y);
-    ctx.lineTo(hand.x, hand.y);
+    ctx.lineTo(end.x, end.y);
     ctx.stroke();
     // skin
     ctx.strokeStyle = far ? '#b27853' : '#d19467';
@@ -4743,7 +4709,7 @@
     ctx.beginPath();
     ctx.moveTo(shoulder.x, shoulder.y);
     ctx.lineTo(elbow.x, elbow.y);
-    ctx.lineTo(hand.x, hand.y);
+    ctx.lineTo(end.x, end.y);
     ctx.stroke();
     // highlight
     ctx.strokeStyle = far ? 'rgba(226,172,126,0.42)' : 'rgba(247,204,158,0.55)';
@@ -4751,7 +4717,13 @@
     ctx.beginPath();
     ctx.moveTo(shoulder.x - 1.5, shoulder.y - 2);
     ctx.lineTo(elbow.x - 1.5, elbow.y - 2);
-    ctx.lineTo(hand.x - 1.2, hand.y - 2);
+    ctx.lineTo(end.x - 1.2, end.y - 2);
+    ctx.stroke();
+    // elbow crease so the joint reads when the arm is folded or extended
+    ctx.strokeStyle = far ? 'rgba(90,48,30,0.4)' : 'rgba(112,62,40,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(elbow.x, elbow.y, far ? 4.6 : 5.2, 0.2, Math.PI - 0.2);
     ctx.stroke();
     // deltoid
     ctx.fillStyle = far ? '#b27853' : '#d39669';
@@ -4874,14 +4846,156 @@
     ctx.restore();
   }
 
+  function drawPoleAndHammer(buttX, buttY, hvx, hvy, gripToHead, handHalf, angle) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // outline
+    ctx.strokeStyle = '#2a190f';
+    ctx.lineWidth = 10.4;
+    ctx.beginPath();
+    ctx.moveTo(buttX, buttY);
+    ctx.lineTo(hammer.x, hammer.y);
+    ctx.stroke();
+    // wood
+    const poleGrad = ctx.createLinearGradient(buttX, buttY, hammer.x, hammer.y);
+    poleGrad.addColorStop(0, '#6c4528');
+    poleGrad.addColorStop(0.32, '#b47f4d');
+    poleGrad.addColorStop(0.66, '#906034');
+    poleGrad.addColorStop(1, '#c59661');
+    ctx.strokeStyle = poleGrad;
+    ctx.lineWidth = 6.6;
+    ctx.beginPath();
+    ctx.moveTo(buttX, buttY);
+    ctx.lineTo(hammer.x, hammer.y);
+    ctx.stroke();
+    // highlight
+    const pnx = -hvy;
+    const pny = hvx;
+    ctx.strokeStyle = 'rgba(255,224,172,0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(buttX + pnx * 1.8 + hvx * 6, buttY + pny * 1.8 + hvy * 6);
+    ctx.lineTo(hammer.x + pnx * 1.8 - hvx * 14, hammer.y + pny * 1.8 - hvy * 14);
+    ctx.stroke();
+    // grip wraps around the hand positions
+    ctx.strokeStyle = 'rgba(38,22,13,0.72)';
+    ctx.lineWidth = 2.2;
+    const gripAlong = HAMMER_LEN - gripToHead;
+    const gripLimit = Math.max(2, HAMMER_LEN - 4);
+    for (const gdRaw of [gripAlong - handHalf - 5.5, gripAlong - handHalf + 5.5, gripAlong, gripAlong + handHalf - 5.5, gripAlong + handHalf + 5.5]) {
+      const gd = clamp(gdRaw, 2, gripLimit);
+      const wx = buttX + hvx * gd;
+      const wy = buttY + hvy * gd;
+      ctx.beginPath();
+      ctx.moveTo(wx - pnx * 4.3, wy - pny * 4.3);
+      ctx.lineTo(wx + pnx * 4.3, wy + pny * 4.3);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawHammerHead(angle);
+  }
+
+  function wrapAngle(a) {
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+
+  // Solve the rigid hammer pose for the current physics head position. The
+  // grip stays at a fixed point on the shaft (GRIP_TO_HEAD from the head), so
+  // the only free degree of freedom is the hammer's rotation. We choose the
+  // reachable rotation that best follows the aim direction, keeps the shaft
+  // clear of the torso, and stays continuous from the previous frame.
+  function solveHammerPose(a, sL, sR) {
+    const hx = hammer.x;
+    const hy = hammer.y;
+    const dx = hx - a.x;
+    const dy = hy - a.y;
+    const d = Math.hypot(dx, dy) || 1e-4;
+    const theta = Math.atan2(dy, dx);
+    const prev = hammerVisualAngle;
+    const half = HAND_GAP * 0.5;
+    const reachMax = ARM_REACH - 1.2;
+    const cx = body.x;
+    const cy = body.y - 20;
+    const steps = 180;
+    let best = null;
+    let bestScore = Infinity;
+    let fallback = null;
+    let fallbackScore = Infinity;
+
+    for (let i = 0; i < steps; i++) {
+      const phi = -Math.PI + (i / steps) * TAU;
+      const vx = Math.cos(phi);
+      const vy = Math.sin(phi);
+      const gx = hx - GRIP_TO_HEAD * vx;
+      const gy = hy - GRIP_TO_HEAD * vy;
+      const n0x = gx - half * vx;
+      const n0y = gy - half * vy;
+      const n1x = gx + half * vx;
+      const n1y = gy + half * vy;
+      const d00 = Math.hypot(n0x - sL.x, n0y - sL.y);
+      const d11 = Math.hypot(n1x - sR.x, n1y - sR.y);
+      const d01 = Math.hypot(n0x - sR.x, n0y - sR.y);
+      const d10 = Math.hypot(n1x - sL.x, n1y - sL.y);
+      const maxA = Math.max(d00, d11);
+      const maxB = Math.max(d01, d10);
+      let maxd;
+      let s0;
+      let s1;
+      if (maxA <= maxB) {
+        maxd = maxA;
+        s0 = sL;
+        s1 = sR;
+      } else {
+        maxd = maxB;
+        s0 = sR;
+        s1 = sL;
+      }
+
+      // Distance from the shaft segment to the torso centre.
+      const bx = hx - vx * HAMMER_LEN;
+      const by = hy - vy * HAMMER_LEN;
+      const sx = vx * HAMMER_LEN;
+      const sy = vy * HAMMER_LEN;
+      const tt = clamp(((cx - bx) * sx + (cy - by) * sy) / (HAMMER_LEN * HAMMER_LEN), 0, 1);
+      const clr = Math.hypot(bx + sx * tt - cx, by + sy * tt - cy);
+      const overlap = Math.max(0, 30 - clr) * 0.12;
+      const cont = Math.abs(wrapAngle(phi - prev));
+      const align = Math.abs(wrapAngle(phi - theta));
+
+      let score;
+      if (d >= GRIP_TO_HEAD) {
+        score = align + overlap + cont * 0.05;
+      } else {
+        score = (maxd / ARM_REACH) * 0.7 + overlap + align * 0.05 + cont * 0.35;
+      }
+
+      if (maxd > reachMax) {
+        if (maxd < fallbackScore) {
+          fallbackScore = maxd;
+          fallback = { phi, gx, gy, n0x, n0y, n1x, n1y, s0, s1 };
+        }
+        continue;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        best = { phi, gx, gy, n0x, n0y, n1x, n1y, s0, s1 };
+      }
+    }
+
+    const chosen = best || fallback;
+    hammerVisualAngle = chosen.phi;
+    return chosen;
+  }
+
   function drawPlayer(time) {
     const a = anchorPoint();
-    let dx = hammer.x - a.x;
-    let dy = hammer.y - a.y;
+    const dx = hammer.x - a.x;
+    const dy = hammer.y - a.y;
     const rodDist = Math.hypot(dx, dy) || 1;
     const ux = dx / rodDist;
     const uy = dy / rodDist;
-    const angle = Math.atan2(dy, dx);
     const speed = Math.hypot(hammer.vx, hammer.vy);
     const bodySpeed = Math.hypot(body.vx, body.vy);
     const strain = clamp((speed * 0.75 + bodySpeed * 0.55) / 1500, 0, 1);
@@ -4898,29 +5012,38 @@
 
     const sL = toWorld(-17, -41);
     const sR = toWorld(17, -41);
-    // The shoulder further along the hammer direction is the near arm.
-    const projL = (sL.x - a.x) * ux + (sL.y - a.y) * uy;
-    const projR = (sR.x - a.x) * ux + (sR.y - a.y) * uy;
-    const nearS = projR >= projL ? sR : sL;
-    const farS = projR >= projL ? sL : sR;
 
-    // Ensure the far hand can always reach the rod.
-    const farDx = farS.x - a.x;
-    const farDy = farS.y - a.y;
-    const projFar = farDx * ux + farDy * uy;
-    const perpFar = Math.abs(farDx * uy - farDy * ux);
-    const armReach = 64.5;
-    const maxD = projFar + Math.sqrt(Math.max(4, armReach * armReach - perpFar * perpFar));
-    const maxHandD = Math.max(8, Math.min(52, rodDist - 14));
-    const farHandD = clamp(maxD, Math.min(36, maxHandD), maxHandD);
-    const nearHandD = clamp(Math.min(24, farHandD - 12), 2, Math.max(2, farHandD - 4));
-    const gFar = { x: a.x + ux * farHandD, y: a.y + uy * farHandD };
-    const gNear = { x: a.x + ux * nearHandD, y: a.y + uy * nearHandD };
+    // --- Rigid hammer + articulated arms ------------------------------------
+    // The shaft (butt -> head) is always HAMMER_LEN long and the two hands sit
+    // at fixed points on it. Only the shoulder/elbow IK moves; the hammer
+    // never slides through the grip or stretches.
+    const pose = solveHammerPose(a, sL, sR);
+    const angle = pose.phi;
+    const hvx = Math.cos(angle);
+    const hvy = Math.sin(angle);
+    const gripX = pose.gx;
+    const gripY = pose.gy;
+    const gripToHead = GRIP_TO_HEAD;
+    const buttX = hammer.x - hvx * HAMMER_LEN;
+    const buttY = hammer.y - hvy * HAMMER_LEN;
+    const handHalf = HAND_GAP * 0.5;
+    const hand0 = { x: pose.n0x, y: pose.n0y };
+    const hand1 = { x: pose.n1x, y: pose.n1y };
+    const proj0 = (pose.s0.x - a.x) * hvx + (pose.s0.y - a.y) * hvy;
+    const proj1 = (pose.s1.x - a.x) * hvx + (pose.s1.y - a.y) * hvy;
+    const farS = proj0 <= proj1 ? pose.s0 : pose.s1;
+    const nearS = proj0 <= proj1 ? pose.s1 : pose.s0;
+    const farHand = proj0 <= proj1 ? hand0 : hand1;
+    const nearHand = proj0 <= proj1 ? hand1 : hand0;
 
     // Soft contact shadow under the cauldron.
     if (lastContacts.body && lastContacts.body.ny < -0.5) {
       softEllipse(body.x + 5, body.y + BODY_R - 1, 38, 8, '8,4,3', 0.4);
     }
+
+    // The rigid hammer sits behind the torso so the long handle reads as
+    // passing behind the body when the grip chokes up close to the head.
+    drawPoleAndHammer(buttX, buttY, hvx, hvy, gripToHead, handHalf, angle);
 
     // --- Torso and head -----------------------------------------------------
     ctx.save();
@@ -5294,62 +5417,13 @@
       ctx.restore();
     }
 
-    // --- Pole and hammer -----------------------------------------------------
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // outline
-    ctx.strokeStyle = '#2a190f';
-    ctx.lineWidth = 10.4;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(hammer.x, hammer.y);
-    ctx.stroke();
-    // wood
-    const poleGrad = ctx.createLinearGradient(a.x, a.y, hammer.x, hammer.y);
-    poleGrad.addColorStop(0, '#6c4528');
-    poleGrad.addColorStop(0.32, '#b47f4d');
-    poleGrad.addColorStop(0.66, '#906034');
-    poleGrad.addColorStop(1, '#c59661');
-    ctx.strokeStyle = poleGrad;
-    ctx.lineWidth = 6.6;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(hammer.x, hammer.y);
-    ctx.stroke();
-    // highlight
-    const pnx = -uy;
-    const pny = ux;
-    ctx.strokeStyle = 'rgba(255,224,172,0.55)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(a.x + pnx * 1.8 - ux * 6, a.y + pny * 1.8 - uy * 6);
-    ctx.lineTo(hammer.x + pnx * 1.8 - ux * 14, hammer.y + pny * 1.8 - uy * 14);
-    ctx.stroke();
-    // grip wraps
-    ctx.strokeStyle = 'rgba(38,22,13,0.72)';
-    ctx.lineWidth = 2.2;
-    const gripLimit = Math.max(2, rodDist - 4);
-    for (const gdRaw of [nearHandD - 5.5, nearHandD + 5.5, (nearHandD + farHandD) * 0.5, farHandD - 5.5, farHandD + 5.5]) {
-      const gd = clamp(gdRaw, 2, gripLimit);
-      const gx = a.x + ux * gd;
-      const gy = a.y + uy * gd;
-      ctx.beginPath();
-      ctx.moveTo(gx - pnx * 4.3, gy - pny * 4.3);
-      ctx.lineTo(gx + pnx * 4.3, gy + pny * 4.3);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    drawHammerHead(angle);
-
-    // far arm goes behind the pole; far hand wraps over it
-    drawArm(farS, gFar, true);
-    drawHand(gFar.x, gFar.y, angle, '#ba8060');
+    // Arms and hands wrap over the handle in front of the body.
+    drawArm(farS, farHand, true);
+    drawHand(farHand.x, farHand.y, angle, '#ba8060');
 
     // near arm and hand sit on top
-    drawArm(nearS, gNear, false);
-    drawHand(gNear.x, gNear.y, angle, '#d99d70');
+    drawArm(nearS, nearHand, false);
+    drawHand(nearHand.x, nearHand.y, angle, '#d99d70');
   }
 
   function drawAimReticle(time) {
@@ -5659,7 +5733,7 @@
     const m = Math.max(0, Math.round((START_CENTER_Y - body.y) * M_PER_PX));
     if (m !== lastElevationM) {
       lastElevationM = m;
-      ui.elevation.textContent = `+${m} m`;
+      ui.elevation.textContent = `${m}m`;
     }
     const t = formatTime(elapsed);
     if (t !== lastTimeText) {

@@ -296,24 +296,12 @@ button {
   display: none;
 }
 
-.control-hint__dot {
-  color: var(--gold);
-  opacity: 0.7;
-}
-
 @media (hover: none), (pointer: coarse) {
   .control-hint__mouse {
     display: none;
   }
   .control-hint__finger {
     display: inline-flex;
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .control-hint__dot,
-  .control-hint__two {
-    display: none;
   }
 }
 
@@ -737,13 +725,6 @@ button {
   margin-bottom: 0;
 }
 
-.fine-print {
-  margin-top: 15px;
-  color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.5;
-}
-
 /* ---------- Responsive tweaks ---------- */
 
 @media (max-width: 360px) {
@@ -770,10 +751,6 @@ button {
   .panel {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .control-hint__two,
-  .control-hint__dot {
-    display: none;
   }
 }
 
