@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mine Sweeper</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="game-container">
+      <div class="title-bar">
+        <div class="title">
+          <span class="title-emoji">💣</span>
+          <span class="title-text">Minesweeper</span>
+        </div>
+      </div>
+      <div class="game-ui">
+        <div class="header">
+          <div class="counter" id="mines-left">010</div>
+          <button class="face-btn" id="face-btn">🙂</button>
+          <div class="counter" id="timer">000</div>
+        </div>
+        <div class="board" id="board"></div>
+      </div>
+    </div>
+    <div class="instructions-text" id="instructions-text"></div>
+  </div>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden>
+    <div class="overlay-panel">
+      <h2 id="overlay-title">Cleared!</h2>
+      <div class="score-row">
+        <div class="score-item">
+          <span>Score</span>
+          <strong id="final-score">0:00</strong>
+        </div>
+        <div class="score-divider" aria-hidden="true"></div>
+        <div class="score-item">
+          <span>Best</span>
+          <strong id="final-best">—</strong>
+        </div>
+      </div>
+      <p class="record" id="record-message" hidden>Fastest time yet</p>
+
+      <figure class="score-chart">
+        <figcaption class="score-chart-head">
+          <span>Score distribution</span>
+          <span class="score-chart-games" id="score-chart-games">0 games</span>
+        </figcaption>
+        <div
+          class="score-chart-plot"
+          id="score-chart-plot"
+          role="img"
+          aria-label="Score distribution"
+        ></div>
+      </figure>
+
+      <button class="overlay-btn" id="overlay-new-game" type="button">New Game</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
