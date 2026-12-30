@@ -264,20 +264,20 @@ body {
 .slide.revealed .name {
   transform: scale(1);
   cursor: default;
+  transition: none;
 }
 
 .name.revealed .name-text,
 .slide.revealed .name .name-text {
   color: #e5e1d8;
-  filter: blur(0);
-  -webkit-filter: blur(0);
+  filter: none;
+  -webkit-filter: none;
+  transition: none;
 }
 
 .name.revealed::before,
 .slide.revealed .name::before {
-  opacity: 0;
-  filter: blur(22px);
-  -webkit-filter: blur(22px);
+  display: none;
 }
 
 .hint {
@@ -293,6 +293,7 @@ body {
 
 .slide.revealed .hint {
   opacity: 0;
+  transition: none;
 }
 
 /* Keep the hint's space reserved so cards stay aligned, but show it only first. */
