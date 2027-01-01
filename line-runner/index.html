@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Line Runner</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        
+        body {
+            background: #1a1a1a;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+        
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #score {
+            position: absolute;
+            top: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #f5f5f5;
+            font-size: 3.15rem;
+            font-weight: 700;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+        }
+        
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(26, 26, 26, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            pointer-events: all;
+        }
+        
+        #game-over-screen {
+            display: none;
+        }
+        
+        .game-title {
+            color: #f5f5f5;
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            text-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
+            text-decoration: line-through;
+        }
+        
+        #game-over-screen .game-title {
+            text-decoration: none;
+        }
+        
+        .instructions {
+            color: #f5f5f5;
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            line-height: 1.6;
+            text-decoration: none;
+            border: none;
+        }
+        
+        .btn {
+            background: #1a1a1a;
+            color: #f5f5f5;
+            border: 2px solid #f5f5f5;
+            padding: 1rem 3rem;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
+        }
+        
+        .btn:hover, .btn:active {
+            background: #2a2a2a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(255, 255, 255, 0.3);
+        }
+        
+        .score-display {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            margin-bottom: 2rem;
+        }
+        
+        .score-item {
+            text-align: center;
+            min-width: 120px;
+        }
+        
+        .score-label {
+            color: #f5f5f5;
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+        
+        .final-score {
+            color: #f5f5f5;
+            font-size: 2.5rem;
+            font-weight: 800;
+        }
+
+        /* Score distribution (black and white) */
+        .score-chart {
+            margin: 0 0 1.5rem;
+            padding: 10px 10px 8px;
+            width: min(90vw, 440px);
+            text-align: left;
+            background: #1a1a1a;
+            border-radius: 8px;
+        }
+
+        .score-chart-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 0 18px 7px;
+            color: #f5f5f5;
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .score-chart-games {
+            color: #f5f5f5;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+        }
+
+        .score-chart-plot {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3px;
+            padding: 2px 6px 0;
+            overflow: hidden;
+        }
+
+        .chart-col {
+            position: relative;
+            display: flex;
+            flex: 1 1 0;
+            flex-direction: column;
+            min-width: 0;
+            max-width: 25%;
+            padding-bottom: 14px;
+        }
+
+        .chart-bar-area {
+            position: relative;
+            height: clamp(62px, 15vw, 84px);
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .chart-bar {
+            position: absolute;
+            right: 1px;
+            bottom: 0;
+            left: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 16px;
+            background: #f5f5f5;
+            border: 1px solid #f5f5f5;
+            border-bottom: 0;
+            border-radius: 3px 3px 0 0;
+            transform-origin: bottom center;
+            animation: chart-bar-grow 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+        }
+
+        .chart-col.current .chart-bar {
+            background: #1a1a1a;
+            border-color: #f5f5f5;
+        }
+
+        .chart-bar-label {
+            color: #1a1a1a;
+            font-size: 0.55rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        .chart-col.current .chart-bar-label {
+            color: #f5f5f5;
+        }
+
+        .chart-tick {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #f5f5f5;
+            font-size: 0.55rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        @keyframes chart-bar-grow {
+            from { transform: scaleY(0); }
+            to { transform: scaleY(1); }
+        }
+
+        /* Confetti */
+        .confetti {
+            position: fixed;
+            top: -12px;
+            z-index: 1000;
+            pointer-events: none;
+            animation: confetti-fall 3s ease-out forwards;
+            will-change: transform, opacity;
+        }
+
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(105vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .chart-bar {
+                animation: none;
+            }
+            .confetti {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="ui-overlay">
+            <div id="score">0</div>
+        </div>
+        <div id="start-screen">
+            <div class="game-title">LINE RUNNER</div>
+            <div class="instructions">
+                Swipe up to jump.<br>
+                Swipe down to slide.
+            </div>
+            <button class="btn" id="start-btn">START</button>
+        </div>
+        <div id="game-over-screen">
+            <div class="game-title">GAME OVER</div>
+            <div class="score-display">
+                <div class="score-item">
+                    <div class="score-label">Score</div>
+                    <div class="final-score" id="final-score">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">Best</div>
+                    <div class="final-score" id="best-score">0</div>
+                </div>
+            </div>
+            <figure class="score-chart">
+                <figcaption class="score-chart-head">
+                    <span>Score distribution</span>
+                    <span class="score-chart-games" id="score-chart-games">0 games</span>
+                </figcaption>
+                <div
+                    class="score-chart-plot"
+                    id="score-chart-plot"
+                    role="img"
+                    aria-label="Score distribution"
+                ></div>
+            </figure>
+            <button class="btn" id="restart-btn">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const bestScoreDisplay = document.getElementById('best-score');
+        const scoreChartGamesEl = document.getElementById('score-chart-games');
+        const scoreChartPlotEl = document.getElementById('score-chart-plot');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        
+        // Load the sprite sheet and define the running-loop frames.
+        // The sheet is a grid of 64x64 cells. The 8-frame running loop used
+        // here is grid row 6, columns 0-7 (forward-leaning run with high knees).
+        // Each frame is cropped from the sheet with a source rectangle
+        // (sx, sy, sw, sh) that is passed to drawImage.
+        const spriteSheet = new Image();
+        spriteSheet.src = 'spritesheet.png';
+
+        const runningFrames = [
+            { sx: 13,  sy: 390, sw: 36, sh: 58 },  // (6,0)
+            { sx: 77,  sy: 390, sw: 35, sh: 57 },  // (6,1)
+            { sx: 145, sy: 390, sw: 32, sh: 58 },  // (6,2)
+            { sx: 209, sy: 389, sw: 33, sh: 59 },  // (6,3)
+            { sx: 272, sy: 389, sw: 34, sh: 59 },  // (6,4)
+            { sx: 337, sy: 389, sw: 32, sh: 58 },  // (6,5)
+            { sx: 402, sy: 390, sw: 30, sh: 58 },  // (6,6)
+            { sx: 466, sy: 390, sw: 30, sh: 58 }   // (6,7)
+        ];
+
+        // Playback order for the running loop: 1,2,3,4,5,6,7,8,1,2,3,4,5,6,7,8,...
+        // (sprite n -> frame index n-1; frames loop in order)
+        function runningFrameIndex(f) {
+            return f % runningFrames.length;
+        }
+
+        // Jump sequence: grid row 5 (sheet row 6), columns 0-7.
+        // Starts crouched, launches, then rises through the air.
+        const jumpFrames = [
+            { sx: 8,   sy: 338, sw: 45, sh: 46 },  // (5,0)
+            { sx: 73,  sy: 344, sw: 45, sh: 40 },  // (5,1)
+            { sx: 137, sy: 334, sw: 38, sh: 50 },  // (5,2)
+            { sx: 205, sy: 326, sw: 33, sh: 58 },  // (5,3)
+            { sx: 272, sy: 323, sw: 28, sh: 61 },  // (5,4)
+            { sx: 329, sy: 321, sw: 41, sh: 62 },  // (5,5)
+            { sx: 391, sy: 320, sw: 44, sh: 63 },  // (5,6)
+            { sx: 454, sy: 321, sw: 45, sh: 63 }   // (5,7)
+        ];
+
+        // Slide sequence: grid row 2 (sheet row 3), columns 4-7.
+        // Drops from a crouch into a flat slide.
+        const slideFrames = [
+            { sx: 260, sy: 153, sw: 42, sh: 39 },  // (2,4)
+            { sx: 323, sy: 157, sw: 41, sh: 35 },  // (2,5)
+            { sx: 386, sy: 174, sw: 48, sh: 18 },  // (2,6)
+            { sx: 449, sy: 180, sw: 52, sh: 12 }   // (2,7)
+        ];
+
+        const JUMP_VELOCITY = -18;
+        const GRAVITY = 0.8;
+        const SLIDE_DURATION = 900;
+        const SLIDE_DROP_DURATION = 200;
+        const SLIDE_RISE_DURATION = 250;
+
+        const GROUND_Y_RATIO = 0.65;
+
+        const BASE_GAME_SPEED = 4.5;
+        const MAX_GAME_SPEED = 16;
+        const SPEED_RAMP_PER_SECOND = 0.09;
+        const SCORE_SPEED_BONUS = 0.025;
+        const INITIAL_OBSTACLE_DELAY = 1200;
+        const BASE_SPAWN_INTERVAL = 1600;
+        const MIN_SPAWN_INTERVAL = 700;
+        const SPAWN_RAMP_PER_SECOND = 8;
+        const SCORE_SPAWN_REDUCTION = 3;
+
+        const BEST_SCORE_KEY = 'lineRunnerBest';
+        const GAMES_PLAYED_KEY = 'lineRunnerGamesPlayed';
+        const SCORE_HISTORY_KEY = 'lineRunnerScoreHistory';
+        const SCORE_HISTORY_LIMIT = 200;
+        const SCORE_CHART_MAX_BUCKETS = 8;
+        const SCORE_CHART_MIN_BAR_WIDTH = 24;
+        const SCORE_CHART_BAR_GAP = 3;
+
+        const CONFETTI_COLORS = [
+            '#c8102e',
+            '#e63946',
+            '#d9a441',
+            '#f6d98e',
+            '#16395f',
+            '#2a9d8f',
+            '#fffdf7',
+        ];
+
+        function readStoredInt(key) {
+            try {
+                const stored = window.localStorage.getItem(key) || '0';
+                const value = Number.parseInt(stored, 10);
+                return Number.isFinite(value) && value > 0 ? value : 0;
+            } catch (error) {
+                return 0;
+            }
+        }
+
+        function saveStoredInt(key, value) {
+            try {
+                window.localStorage.setItem(key, String(value));
+            } catch (error) {
+                /* Storage may be unavailable in private mode or file:// contexts. */
+            }
+        }
+
+        function readStoredScores() {
+            try {
+                const raw = window.localStorage.getItem(SCORE_HISTORY_KEY);
+                if (!raw) return [];
+
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+
+                return parsed
+                    .filter((value) => Number.isFinite(value) && value >= 0)
+                    .map((value) => Math.floor(value));
+            } catch (error) {
+                return [];
+            }
+        }
+
+        function saveStoredScores(scores) {
+            try {
+                window.localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(scores));
+            } catch (error) {
+                /* Storage may be unavailable in private mode or file:// contexts. */
+            }
+        }
+
+        function prefersReducedMotion() {
+            return (
+                typeof window.matchMedia === 'function' &&
+                window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            );
+        }
+
+        function launchConfetti() {
+            if (prefersReducedMotion()) return;
+
+            const count = 60;
+
+            for (let index = 0; index < count; index += 1) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti';
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.backgroundColor = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+                piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+                piece.style.animationDelay = `${Math.random() * 0.6}s`;
+                piece.style.animationDuration = `${2.2 + Math.random() * 2.2}s`;
+
+                const width = 6 + Math.random() * 8;
+                const height = Math.random() > 0.5 ? width : width * (0.45 + Math.random() * 0.5);
+                piece.style.width = `${width}px`;
+                piece.style.height = `${height}px`;
+                piece.style.borderRadius = Math.random() > 0.6 ? '50%' : '1px';
+
+                document.body.appendChild(piece);
+                window.setTimeout(() => piece.remove(), 5200);
+            }
+        }
+
+        function clearConfetti() {
+            document.querySelectorAll('.confetti').forEach((piece) => piece.remove());
+        }
+
+        function bucketCountFor(min, max, step) {
+            return Math.floor(max / step) - Math.floor(min / step) + 1;
+        }
+
+        // Fit the bucket count to the plot width so bars always share the
+        // available space instead of overflowing.
+        function maxScoreChartBuckets() {
+            const plotWidth = scoreChartPlotEl.clientWidth;
+            if (!plotWidth) return SCORE_CHART_MAX_BUCKETS;
+
+            const availableWidth = Math.max(0, plotWidth - 12);
+            const fit = Math.floor(
+                (availableWidth + SCORE_CHART_BAR_GAP) /
+                    (SCORE_CHART_MIN_BAR_WIDTH + SCORE_CHART_BAR_GAP)
+            );
+
+            return Math.max(2, Math.min(SCORE_CHART_MAX_BUCKETS, fit));
+        }
+
+        function chooseScoreBucketSize(min, max, maxBuckets = SCORE_CHART_MAX_BUCKETS) {
+            const span = Math.max(1, max - min);
+            const target = span / Math.max(1, maxBuckets - 1);
+            const magnitude = 10 ** Math.floor(Math.log10(target));
+            const candidates = [1, 2, 3, 4, 5, 6, 8, 10]
+                .map((multiple) => Math.max(1, Math.round(multiple * magnitude)))
+                .filter((step, index, list) => list.indexOf(step) === index)
+                .sort((a, b) => a - b);
+
+            for (const step of candidates) {
+                if (bucketCountFor(min, max, step) <= maxBuckets) {
+                    return step;
+                }
+            }
+
+            let step = candidates[candidates.length - 1];
+            while (bucketCountFor(min, max, step) > maxBuckets) {
+                step *= 2;
+            }
+            return step;
+        }
+
+        function renderScoreDistribution(currentScore) {
+            const scores = scoreHistory;
+            const lowest = Math.min(currentScore, ...scores);
+            const highest = Math.max(currentScore, ...scores);
+            const bucketSize = chooseScoreBucketSize(lowest, highest, maxScoreChartBuckets());
+            const counts = new Map();
+
+            for (const score of scores) {
+                const bucket = Math.floor(score / bucketSize) * bucketSize;
+                counts.set(bucket, (counts.get(bucket) || 0) + 1);
+            }
+
+            const currentBucket = Math.floor(currentScore / bucketSize) * bucketSize;
+            const first = Math.max(0, Math.floor(lowest / bucketSize) * bucketSize);
+            const last = Math.floor(highest / bucketSize) * bucketSize;
+            const peak = Math.max(1, ...counts.values());
+            const total = Math.max(1, scores.length);
+
+            scoreChartGamesEl.textContent = `${scores.length} game${scores.length === 1 ? '' : 's'}`;
+            scoreChartPlotEl.innerHTML = '';
+
+            const summary = [];
+
+            for (let bucket = first; bucket <= last; bucket += bucketSize) {
+                const count = counts.get(bucket) || 0;
+                const isCurrent = bucket === currentBucket;
+                const rangeEnd = bucket + bucketSize - 1;
+                const percent = Math.round((count / total) * 100);
+
+                const column = document.createElement('div');
+                column.className = 'chart-col';
+                if (isCurrent) column.classList.add('current');
+
+                const barArea = document.createElement('div');
+                barArea.className = 'chart-bar-area';
+                barArea.title = `${bucket}–${rangeEnd}: ${count} game${count === 1 ? '' : 's'} (${percent}%)`;
+
+                if (count > 0) {
+                    const bar = document.createElement('div');
+                    bar.className = 'chart-bar';
+                    bar.style.height = `${Math.max(4, (count / peak) * 100)}%`;
+
+                    const label = document.createElement('span');
+                    label.className = 'chart-bar-label';
+                    label.textContent = `${percent}%`;
+                    bar.appendChild(label);
+
+                    barArea.appendChild(bar);
+                    summary.push(`${bucket} to ${rangeEnd}: ${count} (${percent}%)`);
+                }
+
+                column.appendChild(barArea);
+
+                const tick = document.createElement('span');
+                tick.className = 'chart-tick';
+                tick.textContent = String(bucket);
+                column.appendChild(tick);
+
+                scoreChartPlotEl.appendChild(column);
+            }
+
+            const currentLabel = `This game: ${currentBucket} to ${currentBucket + bucketSize - 1}.`;
+            scoreChartPlotEl.setAttribute(
+                'aria-label',
+                summary.length
+                    ? `Score distribution across ${scores.length} game${scores.length === 1 ? '' : 's'}. ${summary.join('. ')}. ${currentLabel}`
+                    : `Score distribution. No games recorded yet. ${currentLabel}`
+            );
+        }
+
+        let gameRunning = false;
+        let gameSpeed = BASE_GAME_SPEED;
+        let score = 0;
+        let frameCount = 0;
+        let obstacles = [];
+        let lastObstacleTime = 0;
+        let gameStartTime = 0;
+        let touchStartY = 0;
+        let touchStartTime = 0;
+        let lastScore = 0;
+        let bestScore = readStoredInt(BEST_SCORE_KEY);
+        let gamesPlayed = readStoredInt(GAMES_PLAYED_KEY);
+        let scoreHistory = readStoredScores();
+
+        // Set canvas to fill container
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Player object
+        const player = {
+            x: 100,
+            y: 0,
+            width: 40,
+            height: 60,
+            velocityY: 0,
+            isJumping: false,
+            isSliding: false,
+            groundY: 0,
+            support: null,
+            slideStartTime: 0,
+            slideTimeout: null,
+            
+            init: function() {
+                this.groundY = canvas.height * GROUND_Y_RATIO - this.height;
+                this.y = this.groundY;
+                this.velocityY = 0;
+                this.isJumping = false;
+                this.isSliding = false;
+                this.support = null;
+                if (this.slideTimeout) {
+                    clearTimeout(this.slideTimeout);
+                    this.slideTimeout = null;
+                }
+            },
+            
+            jump: function() {
+                if (!this.isJumping && !this.isSliding) {
+                    this.velocityY = JUMP_VELOCITY;
+                    this.isJumping = true;
+                    this.support = null;
+                }
+            },
+            
+            slide: function() {
+                if (!this.isJumping && !this.isSliding) {
+                    this.isSliding = true;
+                    this.slideStartTime = Date.now();
+                    this.slideTimeout = setTimeout(() => {
+                        this.isSliding = false;
+                        this.slideTimeout = null;
+                    }, SLIDE_DURATION);
+                }
+            },
+            
+            update: function(obstacles = []) {
+                if (!this.isJumping) {
+                    if (this.support) {
+                        const stillUnderfoot =
+                            obstacles.includes(this.support) &&
+                            this.support.x < this.x + this.width &&
+                            this.support.x + this.support.width > this.x;
+
+                        if (stillUnderfoot) {
+                            this.y = this.support.y - this.height;
+                        } else {
+                            this.support = null;
+                            this.velocityY = 0;
+                            this.isJumping = true;
+                        }
+                    } else {
+                        this.y = this.groundY;
+                    }
+                }
+
+                if (this.isJumping) {
+                    const previousBottom = this.y + this.height;
+                    this.velocityY += GRAVITY;
+                    this.y += this.velocityY;
+
+                    if (this.velocityY > 0) {
+                        let landing = null;
+
+                        for (const obstacle of obstacles) {
+                            if (!obstacle.canLandOnTop) continue;
+
+                            const overlapsX =
+                                obstacle.x < this.x + this.width &&
+                                obstacle.x + obstacle.width > this.x;
+                            if (!overlapsX) continue;
+
+                            const top = obstacle.y;
+                            const bottom = this.y + this.height;
+
+                            if (previousBottom <= top + 2 && bottom >= top) {
+                                if (!landing || top < landing.y) {
+                                    landing = obstacle;
+                                }
+                            }
+                        }
+
+                        if (landing) {
+                            this.y = landing.y - this.height;
+                            this.velocityY = 0;
+                            this.isJumping = false;
+                            this.support = landing;
+                            return;
+                        }
+                    }
+                    
+                    if (this.y >= this.groundY) {
+                        this.y = this.groundY;
+                        this.velocityY = 0;
+                        this.isJumping = false;
+                        this.support = null;
+                    }
+                }
+            },
+            
+            draw: function() {
+                if (!spriteSheet.complete) return;
+
+                // Choose the animation frames for the player's current state.
+                let frames;
+                let frameIndex;
+
+                if (this.isSliding) {
+                    frames = slideFrames;
+                    const elapsed = Math.min(SLIDE_DURATION, Math.max(0, Date.now() - this.slideStartTime));
+                    const dropEnd = SLIDE_DROP_DURATION;
+                    const riseStart = SLIDE_DURATION - SLIDE_RISE_DURATION;
+
+                    if (elapsed < dropEnd) {
+                        // Drop into the slide: play frames 0 -> 1 -> 2 -> 3.
+                        frameIndex = Math.floor((elapsed / dropEnd) * frames.length);
+                        frameIndex = Math.min(frames.length - 1, frameIndex);
+                    } else if (elapsed < riseStart) {
+                        // Stay low while sliding across the ground.
+                        frameIndex = frames.length - 1;
+                    } else {
+                        // Come back up out of the slide by reversing the frames.
+                        const riseFrames = frames.length - 1; // frames 2, 1, 0
+                        const riseElapsed = elapsed - riseStart;
+                        const step = Math.min(riseFrames - 1, Math.floor((riseElapsed / SLIDE_RISE_DURATION) * riseFrames));
+                        frameIndex = (frames.length - 2) - step;
+                    }
+                } else if (this.isJumping) {
+                    frames = jumpFrames;
+                    // Map the jump arc (velocity from JUMP_VELOCITY to -JUMP_VELOCITY)
+                    // onto the jump sprites: crouch/launch, rising, apex, falling.
+                    const progress = Math.min(1, Math.max(0, (this.velocityY - JUMP_VELOCITY) / (-2 * JUMP_VELOCITY)));
+                    frameIndex = Math.min(frames.length - 1, Math.floor(progress * frames.length));
+                } else {
+                    frames = runningFrames;
+                    frameIndex = runningFrameIndex(Math.floor(frameCount / 3));
+                }
+
+                const frame = frames[frameIndex];
+                // Crop the frame from the sprite sheet using its source rect
+                // (sx, sy, sw, sh). Every cell in the 8x9 grid is 64x64, so draw
+                // with one fixed scale and keep the frame at its original cell
+                // position; otherwise cropping/fitting each frame independently
+                // makes the runner pulse and jitter between strides.
+                const CELL_SIZE = 64;
+                const scale = this.height / CELL_SIZE;
+                const cellWidth = CELL_SIZE * scale;
+                const cellX = this.x + (this.width - cellWidth) / 2;
+                const cellY = this.y + (this.height - cellWidth);
+                const localX = frame.sx % CELL_SIZE;
+                const localY = frame.sy % CELL_SIZE;
+                const destX = cellX + localX * scale;
+                const destY = cellY + localY * scale;
+                const destW = frame.sw * scale;
+                const destH = frame.sh * scale;
+                ctx.drawImage(spriteSheet, frame.sx, frame.sy, frame.sw, frame.sh,
+                               destX, destY, destW, destH);
+            }
+        };
+
+        // Obstacle class
+        class Obstacle {
+            constructor(type = 'ground') {
+                this.x = canvas.width;
+                this.type = type;
+                this.isFloating = type === 'hang';
+                this.canLandOnTop = type !== 'hang';
+
+                const groundLevel = canvas.height * GROUND_Y_RATIO;
+
+                if (type === 'hang') {
+                    // Vertical obstacle: hangs from above with only a low gap
+                    // underneath, so the player must slide under it.
+                    this.width = 20;
+                    this.height = 200 + Math.random() * 40;
+                    this.y = groundLevel - this.height - 20;
+                } else if (type === 'platform') {
+                    // Horizontal obstacle: can be slid under or jumped on top.
+                    this.width = 80 + Math.random() * 40;
+                    this.height = 16 + Math.random() * 8;
+                    const gapBelow = 35 + Math.random() * 20;
+                    this.y = groundLevel - gapBelow - this.height;
+                } else {
+                    // Vertical ground obstacle: tall enough to demand a jump,
+                    // but low enough to clear (max jump height is ~202px), and
+                    // wide enough to land on top and jump off again.
+                    this.width = 34 + Math.random() * 26;
+                    this.height = 100 + Math.random() * 50;
+                    this.y = groundLevel - this.height;
+                }
+            }
+            
+            update() {
+                this.x -= gameSpeed;
+            }
+            
+            draw() {
+                ctx.strokeStyle = '#f5f5f5';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+            }
+            
+            collidesWith(player) {
+                // While sliding, use a low hitbox anchored to the ground so
+                // the player can pass under floating obstacles.
+                const playerHeight = player.isSliding ? 18 : player.height;
+                const playerY = player.y + (player.height - playerHeight);
+
+                return this.x < player.x + player.width &&
+                       this.x + this.width > player.x &&
+                       this.y < playerY + playerHeight &&
+                       this.y + this.height > playerY;
+            }
+        }
+
+        // Draw ground line
+        function drawGround() {
+            const groundY = canvas.height * GROUND_Y_RATIO;
+            ctx.strokeStyle = '#f5f5f5';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvas.width, groundY);
+            ctx.stroke();
+        }
+
+        // Spawn obstacles
+        function spawnObstacle() {
+            const now = Date.now();
+            const timeSinceStart = now - gameStartTime;
+            
+            // Give the player a short moment before the first obstacle
+            if (timeSinceStart < INITIAL_OBSTACLE_DELAY) {
+                return;
+            }
+
+            const elapsedSeconds = (timeSinceStart - INITIAL_OBSTACLE_DELAY) / 1000;
+            const spawnInterval = Math.max(
+                MIN_SPAWN_INTERVAL,
+                BASE_SPAWN_INTERVAL
+                    - elapsedSeconds * SPAWN_RAMP_PER_SECOND
+                    - lastScore * SCORE_SPAWN_REDUCTION
+            );
+            
+            if (now - lastObstacleTime >= spawnInterval) {
+                // Mix of vertical and horizontal obstacles: 50% slide-under
+                // hanging verticals, 25% jump-over ground verticals, and 25%
+                // horizontal platforms (slide under or jump on top).
+                const roll = Math.random();
+                const type = roll < 0.5
+                    ? 'hang'
+                    : (roll < 0.75 ? 'ground' : 'platform');
+                obstacles.push(new Obstacle(type));
+                lastObstacleTime = now;
+            }
+        }
+
+        // Update game state
+        function updateGame() {
+            if (!gameRunning) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            frameCount++;
+
+            // Continuously ramp up obstacle speed as the run goes on.
+            const elapsedSeconds = Math.max(0, (Date.now() - gameStartTime) / 1000);
+            gameSpeed = Math.min(
+                MAX_GAME_SPEED,
+                BASE_GAME_SPEED
+                    + elapsedSeconds * SPEED_RAMP_PER_SECOND
+                    + lastScore * SCORE_SPEED_BONUS
+            );
+            
+            player.update(obstacles);
+            player.draw();
+            
+            // Update obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].update();
+                obstacles[i].draw();
+                
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                    lastScore++;
+                    scoreDisplay.textContent = lastScore;
+                } else if (obstacles[i].collidesWith(player)) {
+                    endGame();
+                }
+            }
+            
+            spawnObstacle();
+            drawGround();
+            
+            requestAnimationFrame(updateGame);
+        }
+
+        // Start game
+        function startGame() {
+            clearConfetti();
+            gameRunning = true;
+            score = 0;
+            lastScore = 0;
+            gameSpeed = BASE_GAME_SPEED;
+            obstacles = [];
+            frameCount = 0;
+            gameStartTime = Date.now();
+            lastObstacleTime = 0;
+            scoreDisplay.textContent = '0';
+            
+            player.init();
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            bestScoreDisplay.textContent = bestScore;
+            
+            updateGame();
+        }
+
+        // End game
+        function endGame() {
+            gameRunning = false;
+
+            const firstGame = gamesPlayed === 0 && bestScore === 0;
+            const beatHigh = lastScore > bestScore;
+
+            finalScoreDisplay.textContent = lastScore;
+
+            // Update best score if current score is higher
+            if (beatHigh) {
+                bestScore = lastScore;
+                saveStoredInt(BEST_SCORE_KEY, bestScore);
+            }
+            bestScoreDisplay.textContent = bestScore;
+
+            gamesPlayed += 1;
+            saveStoredInt(GAMES_PLAYED_KEY, gamesPlayed);
+
+            scoreHistory.push(lastScore);
+            if (scoreHistory.length > SCORE_HISTORY_LIMIT) {
+                scoreHistory = scoreHistory.slice(-SCORE_HISTORY_LIMIT);
+            }
+            saveStoredScores(scoreHistory);
+
+            if (beatHigh && !firstGame) {
+                launchConfetti();
+            }
+
+            gameOverScreen.style.display = 'flex';
+            renderScoreDistribution(lastScore);
+        }
+
+        // Touch controls
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+            touchStartTime = Date.now();
+            e.preventDefault();
+        });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (!gameRunning) return;
+            
+            const touchEndY = e.changedTouches[0].clientY;
+            const touchDuration = Date.now() - touchStartTime;
+            const deltaY = touchStartY - touchEndY;
+            
+            // Quick swipe detected
+            if (touchDuration < 300 && Math.abs(deltaY) > 30) {
+                if (deltaY > 0) {
+                    // Swipe up - jump
+                    player.jump();
+                } else {
+                    // Swipe down - slide
+                    player.slide();
+                }
+            }
+            
+            e.preventDefault();
+        });
+
+        // Keyboard controls (for desktop testing)
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            
+            if (e.code === 'ArrowUp' || e.code === 'Space') {
+                player.jump();
+                e.preventDefault();
+            } else if (e.code === 'ArrowDown') {
+                player.slide();
+                e.preventDefault();
+            }
+        });
+
+        // Button handlers
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        // Initialize player
+        player.init();
+    </script>
+</body>
+</html>
