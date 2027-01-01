@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Lights Out</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #f5f5f5;
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            padding-top: 10px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0;
+            margin-bottom: 24px;
+            margin-top: 0;
+            padding: 16px;
+            background: #1a1a1a;
+            border-radius: 16px;
+            width: 100%;
+        }
+        
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+        }
+        
+        .stat-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #f5f5f5;
+            margin-bottom: 4px;
+        }
+        
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f5f5f5;
+        }
+        
+        .new-game-btn {
+            padding: 12px 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: 2px solid #f5f5f5;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+            background: #1a1a1a;
+            color: #f5f5f5;
+        }
+        
+        .new-game-btn:active {
+            transform: scale(0.95);
+            background: #f5f5f5;
+            color: #1a1a1a;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            width: 100%;
+            margin-top: 50px;
+        }
+        
+        .cell {
+            background: #1a1a1a;
+            border: 1px solid #f5f5f5;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.15s cubic-bezier(0.25, 0.1, 0.25, 1);
+            position: relative;
+            overflow: hidden;
+            aspect-ratio: 1;
+        }
+        
+        .cell.on {
+            background: #f5f5f5;
+            border-color: #f5f5f5;
+        }
+        
+        .cell:active {
+            transform: scale(0.95);
+        }
+        
+        #game-over-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #1a1a1a;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+        
+        .overlay-panel {
+            position: relative;
+            width: min(100%, 26rem);
+            max-height: calc(100svh - 2.5rem);
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding: clamp(1.5rem, 4vh, 2.3rem);
+            border: 1px solid #f5f5f5;
+            border-radius: 20px;
+            background: #1a1a1a;
+            text-align: center;
+            animation: panel-in 0.45s cubic-bezier(0.2, 0.8, 0.25, 1.15) both;
+        }
+        
+        .game-title {
+            margin: 0;
+            color: #f5f5f5;
+            font-size: clamp(2.1rem, 6vh, 3rem);
+            font-weight: 800;
+            line-height: 1;
+            padding-bottom: 0.35rem;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        
+        .score-row {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 1rem;
+            margin: 0 0 0.65rem;
+            padding: 1rem 1rem 0.65rem;
+            background: #1a1a1a;
+        }
+        
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+        
+        .score-item span {
+            color: #f5f5f5;
+            font-size: 0.63rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+        
+        .score-item strong {
+            color: #f5f5f5;
+            font-size: clamp(1.15rem, 3.5vh, 1.5rem);
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+        }
+        
+        .score-divider {
+            width: 1px;
+            height: 2.5rem;
+            background: #f5f5f5;
+        }
+        
+        .overlay-btn {
+            width: 100%;
+            border: 1px solid #f5f5f5;
+            border-radius: 11px;
+            padding: 1.1rem 1.2rem;
+            color: #1a1a1a;
+            background: #f5f5f5;
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        
+        .overlay-btn:hover {
+            transform: translateY(-1px);
+        }
+        
+        .overlay-btn:active {
+            transform: translateY(0) scale(0.99);
+        }
+
+        /* Score distribution (black and white) */
+        .score-chart {
+            margin: 0 0 1.1rem;
+            padding: 0.65rem 0.65rem 0.5rem;
+            width: 100%;
+            text-align: left;
+            border: 1px solid #f5f5f5;
+            border-radius: 12px;
+            background: #1a1a1a;
+        }
+
+        .score-chart-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.6rem;
+            padding: 0 0.2rem 0.5rem;
+            color: #f5f5f5;
+            font-size: 0.63rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+        }
+
+        .score-chart-games {
+            color: #f5f5f5;
+            letter-spacing: 0.08em;
+            white-space: nowrap;
+        }
+
+        .score-chart-plot {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 4px;
+            padding: 0 0.2rem;
+            overflow: hidden;
+        }
+
+        .chart-col {
+            position: relative;
+            display: flex;
+            flex: 1 1 0;
+            flex-direction: column;
+            min-width: 0;
+            max-width: 25%;
+            padding-bottom: 15px;
+        }
+
+        .chart-bar-area {
+            position: relative;
+            height: clamp(60px, 14vw, 82px);
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .chart-bar {
+            position: absolute;
+            right: 1px;
+            bottom: 0;
+            left: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 16px;
+            background: #f5f5f5;
+            border: 1px solid #f5f5f5;
+            border-bottom: 0;
+            border-radius: 3px 3px 0 0;
+            transform-origin: bottom center;
+            animation: chart-bar-grow 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+        }
+
+        .chart-col.current .chart-bar {
+            background: #1a1a1a;
+            border-color: #f5f5f5;
+        }
+
+        .chart-bar-label {
+            color: #1a1a1a;
+            font-size: 0.55rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        .chart-col.current .chart-bar-label {
+            color: #f5f5f5;
+        }
+
+        .chart-tick {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #f5f5f5;
+            font-size: 0.55rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        @keyframes chart-bar-grow {
+            from { transform: scaleY(0); }
+            to { transform: scaleY(1); }
+        }
+
+        @keyframes panel-in {
+            from { transform: translateY(14px) scale(0.97); }
+            to { transform: translateY(0) scale(1); }
+        }
+
+        /* Confetti */
+        .confetti {
+            position: fixed;
+            top: -12px;
+            z-index: 1000;
+            pointer-events: none;
+            animation: confetti-fall 3s ease-out forwards;
+            will-change: transform;
+        }
+
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(105vh) rotate(720deg);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .overlay-panel,
+            .chart-bar {
+                animation: none;
+            }
+            .confetti {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-label">Moves</div>
+                <div class="stat-value" id="moves">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Best</div>
+                <div class="stat-value" id="best">--</div>
+            </div>
+            <button class="new-game-btn" id="newGame">New Game</button>
+        </div>
+        
+        <div class="grid" id="grid"></div>
+    </div>
+    
+    <div id="game-over-screen">
+        <div class="overlay-panel">
+            <div class="game-title">Complete!</div>
+            <div class="score-row">
+                <div class="score-item">
+                    <span>Moves</span>
+                    <strong id="final-moves">0</strong>
+                </div>
+                <div class="score-divider" aria-hidden="true"></div>
+                <div class="score-item">
+                    <span>Best</span>
+                    <strong id="best-moves">0</strong>
+                </div>
+            </div>
+            <figure class="score-chart">
+                <figcaption class="score-chart-head">
+                    <span>Score Distribution</span>
+                    <span class="score-chart-games" id="score-chart-games">0 games</span>
+                </figcaption>
+                <div
+                    class="score-chart-plot"
+                    id="score-chart-plot"
+                    role="img"
+                    aria-label="Score distribution"
+                ></div>
+            </figure>
+            <button class="overlay-btn" id="restart-btn">New Game</button>
+        </div>
+    </div>
+    
+    <script>
+        (function() {
+            const GRID_SIZE = 5;
+            const BEST_SCORE_KEY = 'lightsOutBest';
+            const GAMES_PLAYED_KEY = 'lightsOutGamesPlayed';
+            const SCORE_HISTORY_KEY = 'lightsOutScoreHistory';
+            const SCORE_HISTORY_LIMIT = 200;
+            const SCORE_CHART_MAX_BUCKETS = 8;
+            const SCORE_CHART_MIN_BAR_WIDTH = 24;
+            const SCORE_CHART_BAR_GAP = 3;
+            const CONFETTI_COLORS = ['#f5f5f5'];
+
+            let grid = [];
+            let moves = 0;
+            let gameOver = false;
+            let bestMoves = readStoredInt(BEST_SCORE_KEY);
+            let gamesPlayed = readStoredInt(GAMES_PLAYED_KEY);
+            let scoreHistory = readStoredScores();
+            
+            const gridEl = document.getElementById('grid');
+            const movesEl = document.getElementById('moves');
+            const bestEl = document.getElementById('best');
+            const gameOverScreen = document.getElementById('game-over-screen');
+            const finalMovesEl = document.getElementById('final-moves');
+            const bestMovesEl = document.getElementById('best-moves');
+            const scoreChartGamesEl = document.getElementById('score-chart-games');
+            const scoreChartPlotEl = document.getElementById('score-chart-plot');
+            const restartBtn = document.getElementById('restart-btn');
+            
+            bestEl.textContent = bestMoves > 0 ? bestMoves : '--';
+
+            function readStoredInt(key) {
+                try {
+                    const stored = window.localStorage.getItem(key) || '0';
+                    const value = Number.parseInt(stored, 10);
+                    return Number.isFinite(value) && value > 0 ? value : 0;
+                } catch (error) {
+                    return 0;
+                }
+            }
+
+            function saveStoredInt(key, value) {
+                try {
+                    window.localStorage.setItem(key, String(value));
+                } catch (error) {
+                    /* Storage may be unavailable in private mode or file:// contexts. */
+                }
+            }
+
+            function readStoredScores() {
+                try {
+                    const raw = window.localStorage.getItem(SCORE_HISTORY_KEY);
+                    if (!raw) return [];
+
+                    const parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed)) return [];
+
+                    return parsed
+                        .filter((value) => Number.isFinite(value) && value >= 0)
+                        .map((value) => Math.floor(value));
+                } catch (error) {
+                    return [];
+                }
+            }
+
+            function saveStoredScores(scores) {
+                try {
+                    window.localStorage.setItem(SCORE_HISTORY_KEY, JSON.stringify(scores));
+                } catch (error) {
+                    /* Storage may be unavailable in private mode or file:// contexts. */
+                }
+            }
+
+            function prefersReducedMotion() {
+                return (
+                    typeof window.matchMedia === 'function' &&
+                    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                );
+            }
+
+            function launchConfetti() {
+                if (prefersReducedMotion()) return;
+
+                const count = 60;
+
+                for (let index = 0; index < count; index += 1) {
+                    const piece = document.createElement('div');
+                    piece.className = 'confetti';
+                    piece.style.left = `${Math.random() * 100}vw`;
+                    piece.style.backgroundColor = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+                    piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+                    piece.style.animationDelay = `${Math.random() * 0.6}s`;
+                    piece.style.animationDuration = `${2.2 + Math.random() * 2.2}s`;
+
+                    const width = 6 + Math.random() * 8;
+                    const height = Math.random() > 0.5 ? width : width * (0.45 + Math.random() * 0.5);
+                    piece.style.width = `${width}px`;
+                    piece.style.height = `${height}px`;
+                    piece.style.borderRadius = Math.random() > 0.6 ? '50%' : '1px';
+
+                    document.body.appendChild(piece);
+                    window.setTimeout(() => piece.remove(), 5200);
+                }
+            }
+
+            function clearConfetti() {
+                document.querySelectorAll('.confetti').forEach((piece) => piece.remove());
+            }
+
+            function bucketCountFor(min, max, step) {
+                return Math.floor(max / step) - Math.floor(min / step) + 1;
+            }
+
+            // Fit the bucket count to the plot width so bars always share the
+            // available space instead of overflowing.
+            function maxScoreChartBuckets() {
+                const plotWidth = scoreChartPlotEl.clientWidth;
+                if (!plotWidth) return SCORE_CHART_MAX_BUCKETS;
+
+                const availableWidth = Math.max(0, plotWidth - 12);
+                const fit = Math.floor(
+                    (availableWidth + SCORE_CHART_BAR_GAP) /
+                        (SCORE_CHART_MIN_BAR_WIDTH + SCORE_CHART_BAR_GAP)
+                );
+
+                return Math.max(2, Math.min(SCORE_CHART_MAX_BUCKETS, fit));
+            }
+
+            function chooseScoreBucketSize(min, max, maxBuckets = SCORE_CHART_MAX_BUCKETS) {
+                const span = Math.max(1, max - min);
+                const target = span / Math.max(1, maxBuckets - 1);
+                const magnitude = 10 ** Math.floor(Math.log10(target));
+                const candidates = [1, 2, 3, 4, 5, 6, 8, 10]
+                    .map((multiple) => Math.max(1, Math.round(multiple * magnitude)))
+                    .filter((step, index, list) => list.indexOf(step) === index)
+                    .sort((a, b) => a - b);
+
+                for (const step of candidates) {
+                    if (bucketCountFor(min, max, step) <= maxBuckets) {
+                        return step;
+                    }
+                }
+
+                let step = candidates[candidates.length - 1];
+                while (bucketCountFor(min, max, step) > maxBuckets) {
+                    step *= 2;
+                }
+                return step;
+            }
+
+            function renderScoreDistribution(currentScore) {
+                const scores = scoreHistory;
+                const lowest = Math.min(currentScore, ...scores);
+                const highest = Math.max(currentScore, ...scores);
+                const bucketSize = chooseScoreBucketSize(lowest, highest, maxScoreChartBuckets());
+                const counts = new Map();
+
+                for (const score of scores) {
+                    const bucket = Math.floor(score / bucketSize) * bucketSize;
+                    counts.set(bucket, (counts.get(bucket) || 0) + 1);
+                }
+
+                const currentBucket = Math.floor(currentScore / bucketSize) * bucketSize;
+                const first = Math.max(0, Math.floor(lowest / bucketSize) * bucketSize);
+                const last = Math.floor(highest / bucketSize) * bucketSize;
+                const peak = Math.max(1, ...counts.values());
+                const total = Math.max(1, scores.length);
+
+                scoreChartGamesEl.textContent = `${scores.length} game${scores.length === 1 ? '' : 's'}`;
+                scoreChartPlotEl.innerHTML = '';
+
+                const summary = [];
+
+                for (let bucket = first; bucket <= last; bucket += bucketSize) {
+                    const count = counts.get(bucket) || 0;
+                    const isCurrent = bucket === currentBucket;
+                    const rangeEnd = bucket + bucketSize - 1;
+                    const percent = Math.round((count / total) * 100);
+
+                    const column = document.createElement('div');
+                    column.className = 'chart-col';
+                    if (isCurrent) column.classList.add('current');
+
+                    const barArea = document.createElement('div');
+                    barArea.className = 'chart-bar-area';
+                    barArea.title = `${bucket}–${rangeEnd}: ${count} game${count === 1 ? '' : 's'} (${percent}%)`;
+
+                    if (count > 0) {
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = `${Math.max(4, (count / peak) * 100)}%`;
+
+                        const label = document.createElement('span');
+                        label.className = 'chart-bar-label';
+                        label.textContent = `${percent}%`;
+                        bar.appendChild(label);
+
+                        barArea.appendChild(bar);
+                        summary.push(`${bucket} to ${rangeEnd}: ${count} (${percent}%)`);
+                    }
+
+                    column.appendChild(barArea);
+
+                    const tick = document.createElement('span');
+                    tick.className = 'chart-tick';
+                    tick.textContent = String(bucket);
+                    column.appendChild(tick);
+
+                    scoreChartPlotEl.appendChild(column);
+                }
+
+                const currentLabel = `This game: ${currentBucket} to ${currentBucket + bucketSize - 1}.`;
+                scoreChartPlotEl.setAttribute(
+                    'aria-label',
+                    summary.length
+                        ? `Score distribution across ${scores.length} game${scores.length === 1 ? '' : 's'}. ${summary.join('. ')}. ${currentLabel}`
+                        : `Score distribution. No games recorded yet. ${currentLabel}`
+                );
+            }
+            
+            function initGrid() {
+                gridEl.innerHTML = '';
+                grid = [];
+                
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    grid[row] = [];
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        cell.addEventListener('click', () => toggleCell(row, col));
+                        gridEl.appendChild(cell);
+                        grid[row][col] = { el: cell, on: false };
+                    }
+                }
+            }
+            
+            function randomize() {
+                // Random number of lights on (3-8)
+                const numOn = Math.floor(Math.random() * 6) + 3;
+                const positions = [];
+                
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        positions.push({ row, col });
+                    }
+                }
+                
+                // Shuffle and pick
+                for (let i = positions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [positions[i], positions[j]] = [positions[j], positions[i]];
+                }
+                
+                // Turn on selected lights
+                for (let i = 0; i < numOn; i++) {
+                    const { row, col } = positions[i];
+                    toggle(row, col, true);
+                }
+                
+                updateDisplay();
+            }
+            
+            function toggle(row, col, initialState = false) {
+                const positions = [
+                    [row, col],
+                    [row - 1, col],
+                    [row + 1, col],
+                    [row, col - 1],
+                    [row, col + 1]
+                ];
+                
+                positions.forEach(([r, c]) => {
+                    if (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE) {
+                        if (initialState) {
+                            grid[r][c].on = !grid[r][c].on;
+                        } else {
+                            grid[r][c].on = !grid[r][c].on;
+                        }
+                    }
+                });
+            }
+            
+            function toggleCell(row, col) {
+                if (gameOver) return;
+                toggle(row, col);
+                moves++;
+                movesEl.textContent = moves;
+                updateDisplay();
+                checkWin();
+            }
+            
+            function updateDisplay() {
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        const cell = grid[row][col];
+                        cell.el.classList.toggle('on', cell.on);
+                    }
+                }
+            }
+            
+            function checkWin() {
+                let allOff = true;
+                
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col].on) {
+                            allOff = false;
+                            break;
+                        }
+                    }
+                }
+                
+                if (allOff) {
+                    endGame();
+                }
+            }
+
+            function endGame() {
+                gameOver = true;
+                clearConfetti();
+
+                const firstGame = gamesPlayed === 0 && bestMoves === 0;
+                const beatHigh = bestMoves === 0 || moves < bestMoves;
+
+                finalMovesEl.textContent = moves;
+
+                // Update best score if fewer moves were used
+                if (beatHigh) {
+                    bestMoves = moves;
+                    saveStoredInt(BEST_SCORE_KEY, bestMoves);
+                }
+                bestEl.textContent = bestMoves;
+                bestMovesEl.textContent = bestMoves;
+
+                gamesPlayed += 1;
+                saveStoredInt(GAMES_PLAYED_KEY, gamesPlayed);
+
+                scoreHistory.push(moves);
+                if (scoreHistory.length > SCORE_HISTORY_LIMIT) {
+                    scoreHistory = scoreHistory.slice(-SCORE_HISTORY_LIMIT);
+                }
+                saveStoredScores(scoreHistory);
+
+                if (beatHigh && !firstGame) {
+                    launchConfetti();
+                }
+
+                gameOverScreen.style.display = 'flex';
+                renderScoreDistribution(moves);
+            }
+            
+            function newGame() {
+                clearConfetti();
+                gameOver = false;
+                moves = 0;
+                movesEl.textContent = '0';
+                gameOverScreen.style.display = 'none';
+                initGrid();
+                randomize();
+            }
+            
+            document.getElementById('newGame').addEventListener('click', newGame);
+            restartBtn.addEventListener('click', newGame);
+            
+            // Start game
+            newGame();
+        })();
+    </script>
+</body>
+</html>
