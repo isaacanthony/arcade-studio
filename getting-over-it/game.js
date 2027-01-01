@@ -9,14 +9,6 @@
   let ctx = canvas.getContext('2d', { alpha: false });
   const shell = document.getElementById('game-shell');
   const ui = {
-    elevation: document.getElementById('elevation'),
-    timer: document.getElementById('timer'),
-    fallChip: document.getElementById('fall-chip'),
-    fallCount: document.getElementById('fall-count'),
-    controlHint: document.getElementById('control-hint'),
-    controlHintText: document.getElementById('control-hint-text'),
-    quote: document.getElementById('quote'),
-    quoteText: document.getElementById('quote-text'),
     startOverlay: document.getElementById('start-overlay'),
     pauseOverlay: document.getElementById('pause-overlay'),
     winOverlay: document.getElementById('win-overlay'),
@@ -24,10 +16,6 @@
     resumeBtn: document.getElementById('resume-btn'),
     restartBtn: document.getElementById('restart-btn'),
     playAgainBtn: document.getElementById('play-again-btn'),
-    pauseBtn: document.getElementById('pause-btn'),
-    recenterBtn: document.getElementById('recenter-btn'),
-    startBest: document.getElementById('start-best'),
-    winMessage: document.getElementById('win-message'),
     winTime: document.getElementById('win-time'),
     winFalls: document.getElementById('win-falls'),
     winElevation: document.getElementById('win-elevation'),
@@ -60,7 +48,8 @@
   // ---------------------------------------------------------------------------
   const START_X = 1500;
   const GROUND_Y = 300;
-  const PEAK_Y = -3125;
+  // Top of the highest authentic platform built so far (the chimney exit rock).
+  const PEAK_Y = -1840;
   const BODY_R = 34;
   const HAMMER_R = 20;
   const ROD_LEN = 236;
@@ -72,8 +61,8 @@
   const GRIP_TO_HEAD = 128;        // fixed grip-centre to hammer-head distance
   const BUTT_BACK = HAMMER_LEN - GRIP_TO_HEAD;
   const HAND_GAP = 22;             // fixed spacing between the two hands
-  const ARM_UPPER = 68;
-  const ARM_FORE = 76;
+  const ARM_UPPER = 34;
+  const ARM_FORE = 38;
   const ARM_REACH = ARM_UPPER + ARM_FORE;
   const GRAVITY = 1750;
   const FIXED_DT = 1 / 120;
@@ -82,13 +71,14 @@
   const M_PER_PX = 0.125;
   const WORLD_LEFT = 0;
   const WORLD_RIGHT = 3200;
-  const GOAL = { x: 1740, y: PEAK_Y - 62, r: 88 };
+  const CAMERA_Y_MIN = PEAK_Y - 560;
+  const GOAL = { x: 2826, y: PEAK_Y - 62, r: 88 };
 
   const STORAGE_KEY = 'arcade-studio-getting-over-it-best-v1';
 
   // Platform route: [center x, top y, width, thickness, style, tilt, ...]
   //
-  // Tiers 1-8 are the faithfully rebuilt opening of the real game:
+  // Tiers 1-10 are the faithfully rebuilt opening of the real game:
   //   1  the big pale boulder on top of the first rock pile ("Devil's Bottom")
   //   2  the rooted yellow boulder wedged above the paddle rock
   //   3  the roof of the green-and-cream striped hut
@@ -97,7 +87,10 @@
   //   6  the mossy flower shelf above the barrels
   //   7  the small levitating slab ledge near the top of the tower
   //   8  the pale cap boulder that crowns the tower
-  // Everything above that keeps the long climb to the summit.
+  //   9  the small rock at the foot of the Devil's Chimney
+  //   10 the top of the pale left wall, the tree-topped exit from the chimney
+  // Nothing above the chimney exit exists yet; the next section (the
+  // construction site at the start of Stage 2) will be added in a later pass.
   const PLATFORM_DEFS = [
     [1870, -78, 56, 26, 'moundtop', 0],
     [2396, -96, 68, 44, 'rootedrock', 0],
@@ -107,45 +100,15 @@
     [2625, -742, 165, 40, 'towerflower', 0.045],
     [2655, -906, 122, 24, 'towerslab', -0.05],
     [2725, -1085, 158, 54, 'towercap', 0.035],
-    [2620, -1265, 220, 34, 'rock', -0.03],
-    [2430, -1425, 220, 30, 'wood', 0.025],
-    [2240, -1585, 220, 32, 'stone', -0.02],
-    [2050, -1745, 225, 36, 'brick', 0.02],
-    [1860, -1905, 220, 28, 'metal', -0.025],
-    [1670, -2065, 225, 34, 'wood', 0.025],
-    [1480, -2225, 220, 30, 'rock', -0.02],
-    [1670, -2385, 225, 36, 'brick', 0.025],
-    [1860, -2545, 225, 30, 'stone', -0.02],
-    [2030, -2700, 220, 34, 'metal', 0.025],
-    [2110, -2850, 220, 30, 'wood', -0.02],
-    [1940, -2985, 220, 36, 'stone', 0.015],
-    [1740, -3125, 280, 44, 'summit', 0],
+    [3005, -1270, 120, 42, 'chimneyfoot', 0.04],
+    [2826, -1840, 136, 48, 'chimneyexit', -0.035],
   ];
 
   const AUTH_PLATFORM_STYLES = new Set([
     'moundtop', 'rootedrock', 'hut', 'bouldergrey',
     'towertable', 'towerflower', 'towerslab', 'towercap',
+    'chimneyfoot', 'chimneyexit',
   ]);
-
-  const STAGE_TIERS = [1, 4, 8, 12, 16, 19];
-  const STAGE_QUOTES = {
-    1: 'Every ascent begins with something ridiculous.',
-    4: 'The higher you climb, the farther there is to fall.',
-    8: 'Halfway is a feeling, not a place.',
-    12: 'Your arms are tired. The mountain is not.',
-    16: 'The air is thin up here. Your excuses, thinner.',
-    19: 'Do not look down. Actually, do look down. It’s terrifying.',
-  };
-  const FALL_QUOTES = [
-    ['A small slip. A familiar feeling.', 'Gravity remains undefeated.', 'Up you get. The mountain is still waiting.', 'Progress is a temporary condition.'],
-    ['That was a beautiful climb. Shame about the ending.', 'The mountain would like a word.', 'And down we go. Again.', 'Pride cometh before the fall. Literally.'],
-    ['All the way down. The view was nice, though.', 'The fall is part of the game. Allegedly.', 'Somewhere, a kettle is boiling.', 'Well. That’s one way to see the bottom.'],
-  ];
-  const WIN_MESSAGES = [
-    'The view from the top is exactly as unreasonable as you are.',
-    'The mountain had its say. You had the last one.',
-    'No shortcuts. No checkpoints. Just a man and a hammer.',
-  ];
 
   const platforms = PLATFORM_DEFS.map((d, i) => {
     const p = { x: d[0], y: d[1], w: d[2], t: d[3], style: d[4], tilt: d[5], tier: i + 1 };
@@ -229,6 +192,42 @@
     twBirdBeak: [[2504, -1088], [2642, -1028], [2620, -1000], [2548, -1002], [2488, -1044]],
   };
 
+  // Devil's Chimney: the slot the player climbs between the tree-topped pale
+  // rock on the left and the dark boulder on the right. Both walls carry a few
+  // small ledges; the two lamp shelves are the middle pair. The polygons are
+  // shared by collision and artwork.
+  const CHIMNEY_SHAPES = {
+    // dark recessed rock at the back of the slot (scenic only) so the shaft
+    // reads as a deep cave mouth rather than a cut-out against the sky
+    chBack: [
+      [2868, -1826], [2990, -1848], [3102, -1840], [3102, -1240],
+      [3070, -1200], [2990, -1190], [2930, -1230], [2896, -1300],
+      [2910, -1340], [2898, -1480], [2884, -1640], [2876, -1750],
+    ],
+    // Slot face from the bottom up: bottom lip -> L1 shelf -> L2 shelf (the
+    // upper lamp sits on L2) -> overhang under the exit rim.
+    chLeft: [
+      [2722, -1832], [2760, -1840], [2894, -1838], [2904, -1822],
+      [2894, -1800], [2894, -1745], [2898, -1640], [2950, -1640],
+      [2950, -1618], [2908, -1610], [2934, -1462], [2980, -1462],
+      [2980, -1440], [2938, -1436], [2948, -1360], [2898, -1360],
+      [2852, -1404], [2798, -1510], [2752, -1630], [2722, -1740],
+      [2712, -1800],
+    ],
+    // Slot face from the top down: top corner -> R3 shelf -> R2 shelf (the
+    // lower lamp sits on R2) -> R1 shelf -> bottom bulge.
+    chRight: [
+      [3018, -1850], [3044, -1888], [3112, -1896], [3172, -1872],
+      [3212, -1810], [3234, -1730], [3252, -1640], [3257, -1540],
+      [3244, -1440], [3214, -1350], [3188, -1290], [3142, -1235],
+      [3088, -1202], [3062, -1232], [3072, -1300], [3076, -1346],
+      [3020, -1352], [3020, -1370], [3070, -1370], [3070, -1404],
+      [3056, -1520], [2996, -1528], [2996, -1548], [3048, -1548],
+      [3046, -1584], [3030, -1714], [2974, -1720], [2974, -1734],
+      [3026, -1734], [3024, -1766], [3022, -1820],
+    ],
+  };
+
   function makeAuthSolid(points, tier, name) {
     return {
       pts: points.map(([x, y]) => ({ x, y })),
@@ -258,7 +257,45 @@
     ['twBirdBody', 7], ['twBirdBeak', 7], ['twBackR', 8], ['twTopR', 8],
   ].map(([name, tier]) => makeAuthSolid(TOWER_SHAPES[name], tier, name));
 
-  const solids = [baseSolid, ...platforms.map((p) => p.solid), ...AUTH_SOLIDS, ...TOWER_SOLIDS];
+  const CHIMNEY_SOLIDS = [
+    ['chLeft', 9], ['chRight', 9],
+  ].map(([name, tier]) => makeAuthSolid(CHIMNEY_SHAPES[name], tier, name));
+
+  // Decorative sticks/pipes that should be collidable
+  const STICK_PIPE_SOLIDS = [
+    {
+      pts: [
+        { x: 1702, y: 92 },
+        { x: 1624, y: 36 },
+        { x: 1624, y: 42 },
+        { x: 1702, y: 98 },
+      ],
+      tier: 1,
+      style: 'stick-mound',
+    },
+    {
+      pts: [
+        { x: 2463, y: -527 },
+        { x: 2627, y: -483 },
+        { x: 2627, y: -461 },
+        { x: 2463, y: -505 },
+      ],
+      tier: 5,
+      style: 'pipe',
+    },
+    {
+      pts: [
+        { x: 2286, y: -26 },
+        { x: 2488, y: -8 },
+        { x: 2488, y: 2 },
+        { x: 2286, y: -16 },
+      ],
+      tier: 4,
+      style: 'branch',
+    },
+  ];
+
+  const solids = [baseSolid, ...platforms.map((p) => p.solid), ...AUTH_SOLIDS, ...TOWER_SOLIDS, ...CHIMNEY_SOLIDS, ...STICK_PIPE_SOLIDS];
 
   // The mountain massif behind the route. Purely scenic; all physics is on the
   // base and the ledges above.
@@ -828,8 +865,6 @@
   let airTime = 0;
   let airPeakY = START_CENTER_Y;
   let maxElevationPx = 0;
-  let quoteTimer = null;
-  let hintInteracted = false;
   let fallChipTimer = null;
   let shake = 0;
   let shakeX = 0;
@@ -873,39 +908,12 @@
     return Math.max(0, (START_CENTER_Y - body.y) * M_PER_PX);
   }
 
-  function progressValue() {
-    return clamp((START_CENTER_Y - body.y) / TOTAL_ELEV, 0, 1);
-  }
-
   function updateBestSummary() {
-    if (best && Number.isFinite(best.timeSec)) {
-      ui.startBest.textContent = `${formatTime(best.timeSec)} · ${best.falls || 0} fall${best.falls === 1 ? '' : 's'}`;
-    } else if (best && best.heightM > 0) {
-      ui.startBest.textContent = `${best.heightM} m and counting`;
-    } else {
-      ui.startBest.textContent = 'No summit yet';
-    }
-  }
-
-  function say(text, duration = 3600) {
-    ui.quoteText.textContent = text;
-    ui.quote.classList.add('is-visible');
-    clearTimeout(quoteTimer);
-    quoteTimer = setTimeout(() => ui.quote.classList.remove('is-visible'), duration);
-  }
-
-  function hideQuote() {
-    clearTimeout(quoteTimer);
-    ui.quote.classList.remove('is-visible');
+    // best summary removed from intro screen
   }
 
   function updateFallChip(show = true) {
-    ui.fallCount.textContent = `${falls} fall${falls === 1 ? '' : 's'}`;
-    if (show) {
-      ui.fallChip.classList.add('is-visible');
-      clearTimeout(fallChipTimer);
-      fallChipTimer = setTimeout(() => ui.fallChip.classList.remove('is-visible'), 4200);
-    }
+    // fall indicator removed
   }
 
   function showWinOverlay() {
@@ -927,7 +935,6 @@
     ui.winTime.textContent = formatTime(timeSec);
     ui.winFalls.textContent = String(falls);
     ui.winElevation.textContent = `${Math.round(elev)}m`;
-    ui.winMessage.textContent = pick(WIN_MESSAGES);
     ui.winBest.textContent = isNewBest
       ? (best.falls === falls ? 'A new best climb!' : 'New best time!')
       : `Best climb: ${formatTime(best.timeSec)} · ${best.falls} fall${best.falls === 1 ? '' : 's'}`;
@@ -938,8 +945,6 @@
   function registerFall(drop) {
     falls += 1;
     updateFallChip(true);
-    const bucket = drop > 900 ? 2 : drop > 420 ? 1 : 0;
-    say(pick(FALL_QUOTES[bucket]), 4200);
     addShake(clamp(drop / 130, 3, 11));
   }
 
@@ -974,9 +979,6 @@
 
     if (tier > maxTier) {
       maxTier = tier;
-      if (STAGE_TIERS.includes(maxTier) && maxTier < 21) {
-        say(STAGE_QUOTES[maxTier], 4200);
-      }
     }
     if (tier > 0 && tier !== currentTier && onGround) currentTier = tier;
 
@@ -1024,7 +1026,6 @@
   function triggerWin() {
     state = 'won';
     shell.classList.remove('is-manual');
-    hideQuote();
     spawnConfetti(GOAL.x, GOAL.y - 30, 110);
     spawnDust(GOAL.x, GOAL.y, 18, 360, 0, -1, 'gold');
     addShake(7);
@@ -1045,8 +1046,6 @@
     state = 'playing';
     camera.mode = 'auto';
     shell.classList.remove('is-manual');
-    ui.fallChip.classList.remove('is-visible');
-    hideQuote();
     ui.startOverlay.classList.add('hidden');
     ui.pauseOverlay.classList.add('hidden');
     ui.winOverlay.classList.add('hidden');
@@ -1054,8 +1053,6 @@
     camera.x = START_X + 20;
     camera.y = START_CENTER_Y - 110;
     resetPointerTargetToAim();
-    hintInteracted = false;
-    ui.controlHint.classList.remove('is-dimmed');
   }
 
   function pauseGame() {
@@ -1103,7 +1100,7 @@
     const xMin = WORLD_LEFT - 180 + halfW;
     const xMax = WORLD_RIGHT + 180 - halfW;
     camera.x = xMin > xMax ? (WORLD_LEFT + WORLD_RIGHT) / 2 : clamp(camera.x, xMin, xMax);
-    const yMin = -3620 + halfH;
+    const yMin = CAMERA_Y_MIN + halfH;
     const yMax = 660 - halfH;
     camera.y = yMin > yMax ? (yMin + yMax) / 2 : clamp(camera.y, yMin, yMax);
   }
@@ -1215,12 +1212,6 @@
     aimAtWorld(w.x, w.y);
   }
 
-  function markInteracted() {
-    if (hintInteracted) return;
-    hintInteracted = true;
-    ui.controlHint.classList.add('is-dimmed');
-  }
-
   function eventPoint(e) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -1233,7 +1224,6 @@
     pointerAim.type = viaTouch ? 'touch' : 'mouse';
     const w = screenToWorld(sx, sy);
     aimAtWorld(w.x, w.y);
-    markInteracted();
     if (viaTouch) lastTouchTime = performance.now();
   }
 
@@ -2560,6 +2550,10 @@
       drawTowerSlabPlatform(p);
     } else if (p.style === 'towercap') {
       drawTowerCapPlatform(p, time);
+    } else if (p.style === 'chimneyfoot') {
+      drawChimneyFootPlatform(p, time);
+    } else if (p.style === 'chimneyexit') {
+      drawChimneyExitPlatform(p, time);
     } else {
       // slim drop shadow
       ctx.fillStyle = 'rgba(8,5,5,0.28)';
@@ -2595,6 +2589,9 @@
     graniteCream: { light: [238, 232, 198], mid: [190, 186, 148], dark: [92, 98, 80] },
     graniteCool: { light: [206, 214, 200], mid: [148, 160, 150], dark: [70, 86, 84] },
     rust: { light: [212, 170, 118], mid: [160, 112, 70], dark: [88, 58, 34] },
+    chimneyPale: { light: [242, 236, 208], mid: [196, 194, 170], dark: [96, 104, 94] },
+    chimneyDark: { light: [132, 138, 132], mid: [78, 88, 88], dark: [30, 40, 44] },
+    chimneyDeep: { light: [96, 104, 104], mid: [54, 62, 66], dark: [16, 22, 28] },
   };
 
   function rgbStr(c, a = 1) {
@@ -4416,6 +4413,259 @@
     drawGrassTuft(72, -2, 0.3, 123, '#2b4326', '#486534', '#738f4c', time);
   }
 
+  // --- Devil's Chimney (tiers 9-10) -----------------------------------------
+  //
+  // The two walls sit above the baked opening diorama (which ends at
+  // y = -1340), so they are painted live each frame. The polygons come from
+  // CHIMNEY_SHAPES and are the same ones that collide.
+
+  // Static walls of the chimney slot: dark boulder on the right, pale
+  // tree-topped rock on the left. Two small lamp shelves and three rock lips
+  // stick out into the slot as hammer holds.
+  function drawChimneyWalls() {
+    // --- deep recessed rock behind the slot ---
+    drawTowerRock(CHIMNEY_SHAPES.chBack, AUTH_PAL.chimneyDeep, {
+      seed: 200, speckle: 34, contrast: 0.34, cracks: 2, belly: 0.55, rim: 0.12,
+    });
+
+    // --- right wall: big dark boulder ---
+    drawTowerRock(CHIMNEY_SHAPES.chRight, AUTH_PAL.chimneyDark, {
+      seed: 201, speckle: 110, contrast: 0.46, cracks: 4, belly: 0.5, rim: 0.22,
+      planes: [
+        [[[3018, -1850], [3044, -1888], [3112, -1896], [3150, -1852], [3084, -1800], [3024, -1780], [3022, -1820]], [130, 136, 128], 0.55],
+        [[[3150, -1852], [3172, -1872], [3212, -1810], [3234, -1730], [3252, -1640], [3257, -1540], [3244, -1440], [3214, -1350], [3188, -1290], [3202, -1440], [3218, -1590], [3196, -1730], [3130, -1800]], [24, 33, 38], 0.6],
+        // lighter band down the slot-side flank, shelves included
+        [[[3018, -1850], [3044, -1888], [3084, -1800], [3130, -1800], [3196, -1730], [3218, -1590], [3202, -1440], [3188, -1290], [3142, -1235], [3088, -1202], [3062, -1232], [3072, -1300], [3076, -1346], [3020, -1352], [3020, -1370], [3070, -1370], [3070, -1404], [3056, -1520], [2996, -1528], [2996, -1548], [3048, -1548], [3046, -1584], [3030, -1714], [2974, -1720], [2974, -1734], [3026, -1734], [3024, -1766], [3022, -1820]], [104, 112, 108], 0.34],
+        [[[3088, -1202], [3142, -1235], [3188, -1290], [3240, -1420], [3200, -1330], [3140, -1300], [3072, -1310], [3062, -1232]], [118, 124, 112], 0.42],
+        // dark undersides of the three shelves
+        [[[3076, -1346], [3020, -1352], [3020, -1362], [3074, -1358]], [16, 22, 26], 0.5],
+        [[[3056, -1520], [2996, -1528], [2996, -1538], [3054, -1532]], [16, 22, 26], 0.5],
+        [[[3030, -1714], [2974, -1720], [2974, -1728], [3028, -1724]], [16, 22, 26], 0.5],
+      ],
+    });
+    // mineral streaks running down the boulder
+    ctx.save();
+    traceXY(CHIMNEY_SHAPES.chRight);
+    ctx.clip();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const x0 = 3030 + seeded(i * 3.7 + 1) * 190;
+      const y0 = -1880 + seeded(i * 5.1 + 2) * 240;
+      const len = 110 + seeded(i * 2.3 + 4) * 190;
+      ctx.strokeStyle = i % 2 ? 'rgba(18,26,30,0.34)' : 'rgba(176,176,158,0.12)';
+      ctx.lineWidth = 3 + seeded(i * 4.3) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.bezierCurveTo(x0 + 8, y0 + len * 0.35, x0 - 10, y0 + len * 0.7, x0 + 4, y0 + len);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // --- left wall: pale rock with the tree on top ---
+    drawTowerRock(CHIMNEY_SHAPES.chLeft, AUTH_PAL.chimneyPale, {
+      seed: 202, speckle: 96, contrast: 0.44, cracks: 3, belly: 0.34, rim: 0.5,
+      planes: [
+        [[[2722, -1832], [2760, -1840], [2894, -1838], [2912, -1812], [2890, -1800], [2820, -1790], [2760, -1796], [2714, -1808]], [250, 244, 220], 0.72],
+        [[[2722, -1740], [2760, -1796], [2820, -1790], [2802, -1680], [2762, -1560], [2752, -1630]], [238, 230, 200], 0.5],
+        // shadowed chimney-side face, including the hold profiles
+        [[[2894, -1838], [2904, -1822], [2894, -1800], [2894, -1745], [2898, -1640], [2950, -1640], [2950, -1618], [2908, -1610], [2934, -1462], [2980, -1462], [2980, -1440], [2938, -1436], [2948, -1360], [2898, -1360], [2852, -1404], [2886, -1440], [2902, -1520], [2896, -1610], [2904, -1700], [2892, -1770], [2880, -1822]], [86, 98, 92], 0.52],
+        // dark undersides of the two shelves
+        [[[2938, -1436], [2980, -1440], [2980, -1450], [2936, -1448]], [52, 64, 60], 0.5],
+        [[[2908, -1610], [2950, -1618], [2950, -1628], [2910, -1622]], [52, 64, 60], 0.5],
+      ],
+    });
+    // bright top faces of the holds on both walls
+    ctx.fillStyle = 'rgba(248,242,216,0.88)';
+    ctx.beginPath();
+    ctx.moveTo(2898, -1640); ctx.lineTo(2956, -1640); ctx.lineTo(2950, -1631); ctx.lineTo(2903, -1632); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(2934, -1462); ctx.lineTo(2984, -1462); ctx.lineTo(2979, -1453); ctx.lineTo(2939, -1454); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(168,172,158,0.66)';
+    ctx.beginPath();
+    ctx.moveTo(3020, -1370); ctx.lineTo(3074, -1370); ctx.lineTo(3068, -1361); ctx.lineTo(3025, -1362); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(2996, -1548); ctx.lineTo(3052, -1548); ctx.lineTo(3046, -1539); ctx.lineTo(3001, -1540); ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(2974, -1734); ctx.lineTo(3030, -1734); ctx.lineTo(3024, -1725); ctx.lineTo(2979, -1726); ctx.closePath();
+    ctx.fill();
+  }
+
+  // Wall-mounted lamp: a caged warm bulb on a short iron bracket. side = +1
+  // reaches to the right of the anchor (left wall), -1 to the left.
+  function drawChimneyLamp(x, y, side, time, idx) {
+    const flicker = 0.9 + 0.1 * Math.sin(time * 7.1 + idx * 2.3) + 0.04 * Math.sin(time * 17.3 + idx);
+    const cx = x + side * 5;
+    const cy = y - 14;
+    softEllipse(cx, cy, 74 * flicker, 74 * flicker, '255,168,72', 0.2);
+    softEllipse(cx, cy, 36 * flicker, 36 * flicker, '255,206,126', 0.4);
+    // bracket
+    ctx.strokeStyle = '#241c18';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - side * 8, y + 2);
+    ctx.lineTo(x - side * 8, y - 12);
+    ctx.quadraticCurveTo(x - side * 8, y - 20, cx, y - 20);
+    ctx.lineTo(cx, cy - 10);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(214,178,128,0.34)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - side * 8, y);
+    ctx.lineTo(x - side * 8, y - 12);
+    ctx.stroke();
+    // cap, glass, base
+    ctx.fillStyle = '#1b1512';
+    roundRectPath(ctx, cx - 8, cy - 12, 16, 5, 2);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, cy - 8, 0, cy + 12);
+    g.addColorStop(0, '#fff7d6');
+    g.addColorStop(0.5, '#ffd67d');
+    g.addColorStop(1, '#f59a3c');
+    ctx.fillStyle = g;
+    roundRectPath(ctx, cx - 6, cy - 7, 12, 19, 4);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255,252,232,${0.7 + flicker * 0.2})`;
+    roundRectPath(ctx, cx - 2.4, cy - 3, 4.8, 9, 2);
+    ctx.fill();
+    ctx.strokeStyle = '#211812';
+    ctx.lineWidth = 1.8;
+    roundRectPath(ctx, cx - 6, cy - 7, 12, 19, 4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy + 12);
+    ctx.lineTo(cx + 9, cy + 12);
+    ctx.lineTo(cx + 6, cy + 16);
+    ctx.lineTo(cx - 6, cy + 16);
+    ctx.closePath();
+    ctx.fillStyle = '#1b1512';
+    ctx.fill();
+  }
+
+  // The gnarled pine rooted on the chimney-exit rock.
+  function drawChimneyTree(time) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const branch = (x0, y0, cx1, cy1, x1, y1, w, lit = true) => {
+      ctx.strokeStyle = '#35291a';
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cx1, cy1, x1, y1);
+      ctx.stroke();
+      if (lit) {
+        ctx.strokeStyle = 'rgba(182,158,96,0.6)';
+        ctx.lineWidth = Math.max(1.1, w * 0.34);
+        ctx.beginPath();
+        ctx.moveTo(x0 - w * 0.2, y0 - 0.6);
+        ctx.quadraticCurveTo(cx1 - w * 0.2, cy1 - 1.4, x1 - 0.6, y1 - 0.6);
+        ctx.stroke();
+      }
+    };
+    // roots sprawled over the rock top
+    branch(2766, -1836, 2742, -1843, 2712, -1838, 6.5, false);
+    branch(2768, -1836, 2792, -1842, 2820, -1837, 5.5, false);
+    // leaning trunk
+    ctx.strokeStyle = '#35291a';
+    ctx.beginPath();
+    ctx.moveTo(2764, -1834);
+    ctx.bezierCurveTo(2760, -1870, 2736, -1898, 2726, -1936);
+    ctx.bezierCurveTo(2720, -1962, 2708, -1986, 2702, -2016);
+    ctx.lineWidth = 15;
+    ctx.stroke();
+    ctx.strokeStyle = '#8a7444';
+    ctx.beginPath();
+    ctx.moveTo(2759, -1836);
+    ctx.bezierCurveTo(2755, -1870, 2731, -1900, 2721, -1938);
+    ctx.bezierCurveTo(2715, -1962, 2703, -1986, 2697, -2012);
+    ctx.lineWidth = 6.5;
+    ctx.stroke();
+    // bark flecks
+    for (let i = 0; i < 16; i++) {
+      const t = seeded(i * 3.1 + 2);
+      const yy = -1842 - t * 160;
+      const xx = 2762 - t * 56 + (seeded(i * 5.3) - 0.5) * 8;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(190,168,104,0.56)' : 'rgba(34,26,14,0.56)';
+      ctx.lineWidth = i % 3 === 0 ? 1.7 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(xx - 3, yy);
+      ctx.lineTo(xx + 2, yy - 5);
+      ctx.stroke();
+    }
+    // boughs
+    branch(2746, -1900, 2700, -1902, 2652, -1882, 7.5);
+    branch(2700, -1902, 2676, -1920, 2638, -1926, 4.6);
+    branch(2734, -1946, 2768, -1952, 2800, -1938, 6.4);
+    branch(2768, -1952, 2790, -1970, 2806, -1990, 4.2);
+    branch(2718, -1984, 2676, -1992, 2644, -2020, 5.8);
+    branch(2676, -1992, 2662, -2008, 2648, -2000, 3.8, false);
+    branch(2706, -2006, 2734, -2026, 2762, -2046, 5.2);
+    // needle clusters
+    const pal = [[40, 58, 36], [82, 100, 48], [132, 142, 70]];
+    const tufts = [
+      [2702, -2040, 40, 201, -Math.PI / 2 - 0.06, 2.4],
+      [2650, -1884, 34, 202, -Math.PI * 0.84, 2.0],
+      [2638, -1928, 32, 203, -Math.PI * 0.8, 2.0],
+      [2802, -1936, 32, 204, -Math.PI * 0.22, 2.0],
+      [2806, -1992, 28, 205, -Math.PI * 0.3, 1.9],
+      [2644, -2022, 36, 206, -Math.PI * 0.76, 2.1],
+      [2762, -2048, 32, 207, -Math.PI * 0.34, 2.1],
+      [2712, -1994, 26, 208, -Math.PI * 0.62, 1.8],
+    ];
+    for (const [tx, ty, len, seed, ang, spread] of tufts) {
+      const sway = Math.sin(time * 1.05 + seed) * 0.05;
+      drawNeedleCluster(tx, ty, len, seed, {
+        baseAng: ang + sway, spread, count: 11, droop: 0.34, pal, fan: 0.95,
+      });
+    }
+    ctx.restore();
+  }
+
+  // Tier 9: the base rock at the mouth of the chimney.
+  function drawChimneyFootPlatform(p, time = 0) {
+    const pts = [
+      [-60, 7], [-55, -2], [-26, -4], [8, -3], [40, -3], [57, 2], [61, 10],
+      [52, 22], [30, 36], [6, 43], [-22, 41], [-46, 30], [-57, 18],
+    ];
+    drawTowerRock(pts, AUTH_PAL.granite, {
+      seed: 211, speckle: 86, cracks: 2,
+      planes: [
+        [[[-55, -2], [-26, -4], [8, -3], [40, -3], [57, 2], [52, 8], [14, 12], [-24, 11], [-54, 5]], [222, 218, 184], 0.76],
+        [[[-54, 5], [-24, 11], [14, 12], [52, 8], [61, 10], [52, 22], [30, 36], [6, 43], [-22, 41], [-46, 30], [-57, 18]], [92, 106, 88], 0.5],
+        [[[40, -3], [57, 2], [61, 10], [48, 8], [42, 2]], [150, 164, 140], 0.45],
+        [[[-60, 7], [-55, -2], [-54, 5], [-54, 16], [-58, 17]], [240, 234, 202], 0.5],
+      ],
+    });
+    drawGrassTuft(-40, -3, 0.32, 212, '#2b4326', '#486534', '#738f4c', time);
+    drawGrassTuft(34, -3, 0.28, 213, '#2b4326', '#486534', '#738f4c', time);
+  }
+
+  // Tier 10: the pale tree-topped rock at the top of the chimney.
+  function drawChimneyExitPlatform(p, time = 0) {
+    const pts = [
+      [-68, 10], [-62, -2], [-36, -5], [-4, -4], [28, -4], [60, -3], [71, 7],
+      [68, 22], [46, 38], [14, 48], [-18, 47], [-46, 38], [-62, 24],
+    ];
+    drawTowerRock(pts, AUTH_PAL.graniteCream, {
+      seed: 221, speckle: 78, cracks: 3,
+      planes: [
+        [[[-62, -2], [-36, -5], [-4, -4], [28, -4], [60, -3], [66, 5], [30, 10], [-8, 10], [-50, 7]], [248, 242, 214], 0.76],
+        [[[66, 5], [71, 7], [68, 22], [46, 38], [14, 48], [30, 34], [50, 16]], [132, 142, 120], 0.52],
+        [[[-18, 47], [4, 30], [30, 32], [14, 48], [-18, 47]], [98, 116, 86], 0.42],
+        [[[-68, 10], [-62, -2], [-50, 7], [-48, 24], [-62, 24]], [246, 240, 212], 0.5],
+        [[[-4, 10], [30, 10], [50, 16], [30, 34], [4, 30], [-12, 22]], [210, 208, 180], 0.34],
+      ],
+    });
+    drawGrassTuft(42, -3, 0.4, 222, '#2b4326', '#486534', '#738f4c', time);
+    drawGrassTuft(56, -2, 0.3, 223, '#2b4326', '#486534', '#738f4c', time);
+    drawGrassTuft(-40, -2, 0.26, 224, '#2b4326', '#486534', '#738f4c', time);
+  }
+
   function drawFlag(x, yBase, height, colorA, colorB, dir, time, phase = 0) {
     ctx.save();
     ctx.strokeStyle = '#2a1a12';
@@ -4525,9 +4775,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
-
-    drawFlag(1608, PEAK_Y, 92, '#ffb347', '#e8562a', 1, time, 0.2);
-    drawFlag(1872, PEAK_Y, 78, '#ffe3a6', '#e99a3a', -1, time, 1.6);
   }
 
   function drawParticles() {
@@ -4580,18 +4827,20 @@
       near.push(i);
       if (!AUTH_PLATFORM_STYLES.has(p.style)) drawSupport(p, i);
     }
-    const lanterns = [
-      [8, 1], [10, -1], [12, 1], [15, -1], [17, 1], [19, -1],
-    ];
-    for (const [idx, side] of lanterns) {
-      if (!near.includes(idx)) continue;
-      drawLantern(platforms[idx], idx, side, time);
-    }
+    const chimneyNear = vy1 > -1990 && vy0 < -1130 && vx1 > 2580 && vx0 < 3320;
     const openingNear = vy1 > BASE_Y0 && vx1 > BASE_X0 && vx0 < BASE_X0 + BASE_W;
     if (openingNear) drawBase(time);
+    if (chimneyNear) drawChimneyWalls();
     for (const i of near) drawPlatform(platforms[i], i, time);
+    if (chimneyNear) {
+      // two lamps on opposite walls: the lower one on the right wall, the
+      // higher one on the left wall (as in the real chimney)
+      drawChimneyLamp(2906, -1640, 1, time, 2);
+      drawChimneyLamp(3038, -1548, -1, time, 1);
+      drawChimneyTree(time);
+    }
     if (openingNear) drawOpeningForeground(time);
-    if (vy1 > PEAK_Y - 260 && vy0 < PEAK_Y + 160 && vx1 > 1100 && vx0 < 2380) drawSummitDecor(time);
+    if (vy1 > GOAL.y - 280 && vy0 < PEAK_Y + 180 && vx1 > GOAL.x - 240 && vx0 < GOAL.x + 240) drawSummitDecor(time);
   }
 
   // The massif never moves on its own, so it is painted opaque into a slightly
@@ -4605,7 +4854,7 @@
   function drawCragLayer() {
     const cragFade = 1 - openingAmount();
     if (cragFade < 0.02) return;
-    if (camera.y - viewH / (2 * camera.zoom) > 900 || camera.y + viewH / (2 * camera.zoom) < -3400) return;
+    if (camera.y - viewH / (2 * camera.zoom) > 900 || camera.y + viewH / (2 * camera.zoom) < CAMERA_Y_MIN - 40) return;
     const bw = Math.max(2, Math.round(viewW * CRAG_RES));
     const bh = Math.max(2, Math.round(viewH * CRAG_RES));
     const key = `${viewW}|${viewH}|${bw}|${bh}|${camera.x.toFixed(1)}|${camera.y.toFixed(1)}|${camera.zoom.toFixed(3)}`;
@@ -4696,28 +4945,42 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     // outline
-    ctx.strokeStyle = far ? '#3b2016' : '#472619';
-    ctx.lineWidth = far ? 14.2 : 15.2;
+    ctx.strokeStyle = far ? '#38201a' : '#43251a';
+    ctx.lineWidth = far ? 14.4 : 15.4;
     ctx.beginPath();
     ctx.moveTo(shoulder.x, shoulder.y);
     ctx.lineTo(elbow.x, elbow.y);
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
     // skin
-    ctx.strokeStyle = far ? '#b27853' : '#d19467';
-    ctx.lineWidth = far ? 10.4 : 11.4;
+    ctx.strokeStyle = far ? '#a97752' : '#c69164';
+    ctx.lineWidth = far ? 10.6 : 11.6;
     ctx.beginPath();
     ctx.moveTo(shoulder.x, shoulder.y);
     ctx.lineTo(elbow.x, elbow.y);
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
-    // highlight
-    ctx.strokeStyle = far ? 'rgba(226,172,126,0.42)' : 'rgba(247,204,158,0.55)';
-    ctx.lineWidth = 2.8;
+    // deltoid cap so the arm grows out of the shoulder instead of starting
+    // as a bare round stroke
+    ctx.fillStyle = far ? '#a97752' : '#c69164';
+    ctx.beginPath();
+    ctx.ellipse(shoulder.x, shoulder.y + 1.2, far ? 7.4 : 7.9, far ? 7.2 : 7.6, 0, 0, TAU);
+    ctx.fill();
+    // soft top light along the limb
+    ctx.strokeStyle = far ? 'rgba(226,180,138,0.32)' : 'rgba(240,204,164,0.44)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(shoulder.x - 1.5, shoulder.y - 2);
     ctx.lineTo(elbow.x - 1.5, elbow.y - 2);
     ctx.lineTo(end.x - 1.2, end.y - 2);
+    ctx.stroke();
+    // shadow under the limb for roundness
+    ctx.strokeStyle = 'rgba(78,42,26,0.24)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(shoulder.x + 2.4, shoulder.y + 2.6);
+    ctx.lineTo(elbow.x + 2.4, elbow.y + 2.8);
+    ctx.lineTo(end.x + 2.2, end.y + 2.4);
     ctx.stroke();
     // elbow crease so the joint reads when the arm is folded or extended
     ctx.strokeStyle = far ? 'rgba(90,48,30,0.4)' : 'rgba(112,62,40,0.45)';
@@ -4725,41 +4988,70 @@
     ctx.beginPath();
     ctx.arc(elbow.x, elbow.y, far ? 4.6 : 5.2, 0.2, Math.PI - 0.2);
     ctx.stroke();
-    // deltoid
-    ctx.fillStyle = far ? '#b27853' : '#d39669';
-    ctx.beginPath();
-    ctx.arc(shoulder.x, shoulder.y, 7.2, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(62,32,20,0.5)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,213,172,0.24)';
-    ctx.beginPath();
-    ctx.ellipse(shoulder.x - 1.8, shoulder.y - 2.8, 3.6, 2.3, -0.5, 0, TAU);
-    ctx.fill();
+    // a few forearm hairs on the near arm
+    if (!far) {
+      ctx.strokeStyle = 'rgba(66,42,28,0.34)';
+      ctx.lineWidth = 1;
+      const fdx = end.x - elbow.x;
+      const fdy = end.y - elbow.y;
+      const fl = Math.hypot(fdx, fdy) || 1;
+      const fnx = -fdy / fl;
+      const fny = fdx / fl;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const t = 0.24 + i * 0.13;
+        const hx2 = elbow.x + fdx * t + fnx * (i % 2 ? 2.2 : -2.0);
+        const hy2 = elbow.y + fdy * t + fny * (i % 2 ? 2.2 : -2.0);
+        ctx.moveTo(hx2, hy2);
+        ctx.lineTo(hx2 + fdx / fl * 2.2 + fnx * 1.4, hy2 + fdy / fl * 2.2 + fny * 1.4);
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  function drawHand(x, y, angle, skin) {
+  function drawHand(x, y, angle, skin, far) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = skin;
-    ctx.strokeStyle = '#402318';
-    ctx.lineWidth = 2;
+    // fist wrapped around the shaft (local x runs along the handle)
+    ctx.fillStyle = 'rgba(18,10,7,0.22)';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 8.4, 6.6, 0, 0, TAU);
+    ctx.ellipse(1.2, 2.2, 9.4, 8.0, 0, 0, TAU);
+    ctx.fill();
+    const hg = ctx.createLinearGradient(0, -8, 0, 8);
+    hg.addColorStop(0, far ? '#b98560' : '#d8a67a');
+    hg.addColorStop(0.55, skin);
+    hg.addColorStop(1, far ? '#8a5c3e' : '#a2704c');
+    ctx.fillStyle = hg;
+    ctx.strokeStyle = far ? '#38201a' : '#43251a';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7.9, 6.7, 0, 0, TAU);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(86,45,29,0.56)';
-    ctx.lineWidth = 1.3;
+    // fingers curled round the handle
+    ctx.strokeStyle = 'rgba(66,34,22,0.55)';
+    ctx.lineWidth = 1.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(1.6, 0.6, 4.7, -0.85, 0.85);
+    for (const fx of [-3.8, -1.3, 1.3, 3.8]) {
+      ctx.moveTo(fx, -4.6);
+      ctx.quadraticCurveTo(fx + 0.8, 0, fx, 4.7);
+    }
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,220,180,0.24)';
+    // thumb laid along the top of the grip
+    ctx.fillStyle = far ? '#ad7a56' : '#cf9b6e';
+    ctx.strokeStyle = far ? '#40251c' : '#4a2a1d';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.ellipse(-2.2, -2.2, 3.2, 1.6, -0.4, 0, TAU);
+    ctx.ellipse(1.4, -5.3, 4.6, 2.4, -0.12, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // knuckle light
+    ctx.fillStyle = 'rgba(255,224,188,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(-2.2, -3.2, 3.6, 1.5, -0.3, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
@@ -4769,80 +5061,82 @@
     ctx.translate(hammer.x, hammer.y);
     ctx.rotate(angle);
 
-    // contact shadow
+    // Soft contact shadow, then an asymmetric forged pick. The socket stays
+    // local to the shaft: the long hammer poll points right and only the short
+    // claw curves to the left, as in the reference tool.
     ctx.fillStyle = 'rgba(10,6,5,0.22)';
     ctx.beginPath();
-    ctx.ellipse(3, 4, 16, 31, 0, 0, TAU);
+    ctx.ellipse(1.5, 3.2, 12.2, 14.5, 0, 0, TAU);
     ctx.fill();
 
-    const g = ctx.createLinearGradient(-15, 0, 15, 0);
-    g.addColorStop(0, '#5e656d');
-    g.addColorStop(0.22, '#c8c7c2');
-    g.addColorStop(0.45, '#a3a8aa');
-    g.addColorStop(0.7, '#68717b');
-    g.addColorStop(1, '#363e48');
+    const tracePick = () => {
+      ctx.beginPath();
+      // Long straight right side and short hooked left side.
+      ctx.moveTo(-7.2, -7.8);
+      ctx.quadraticCurveTo(-2.5, -10.2, 4.8, -8.4);
+      ctx.lineTo(22.8, -4.6);
+      ctx.quadraticCurveTo(27.2, -2.5, 28.8, 0);
+      ctx.quadraticCurveTo(25.8, 2.6, 19.5, 4.2);
+      ctx.lineTo(2.5, 8.6);
+      ctx.quadraticCurveTo(-3.6, 9.8, -8.2, 7.2);
+      // Concave sweep of the short claw, with a blunt ground tip.
+      ctx.bezierCurveTo(-13.4, 5.8, -18.2, 2.4, -20.4, -2.2);
+      ctx.bezierCurveTo(-18.2, -4.8, -14.8, -6.1, -11.5, -4.8);
+      ctx.bezierCurveTo(-9.2, -3.8, -8.0, -2.5, -7.2, -0.6);
+      ctx.closePath();
+    };
 
-    ctx.beginPath();
-    ctx.moveTo(-11, -28);
-    ctx.lineTo(8, -28);
-    ctx.lineTo(14, -21);
-    ctx.lineTo(14, 10);
-    ctx.lineTo(10, 21);
-    ctx.lineTo(2, 31);
-    ctx.lineTo(-4, 23);
-    ctx.lineTo(-14, 17);
-    ctx.lineTo(-14, -22);
-    ctx.closePath();
+    const g = ctx.createLinearGradient(-20, -8, 28, 8);
+    g.addColorStop(0, '#73797b');
+    g.addColorStop(0.24, '#aeb0ad');
+    g.addColorStop(0.48, '#d0cfc5');
+    g.addColorStop(0.68, '#969b9d');
+    g.addColorStop(1, '#555d63');
+    tracePick();
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = '#1c232b';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#202529';
+    ctx.lineWidth = 2.2;
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // bright edge highlights
-    ctx.strokeStyle = 'rgba(255,244,225,0.72)';
-    ctx.lineWidth = 1.6;
+    ctx.save();
+    tracePick();
+    ctx.clip();
+    // Bright forged plane along the upper shoulder.
+    ctx.strokeStyle = 'rgba(255,255,247,0.42)';
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-9.5, -25);
-    ctx.lineTo(5.5, -25);
+    ctx.moveTo(-8.2, -4.2);
+    ctx.quadraticCurveTo(5.8, -6.4, 24.5, -1.5);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,208,150,0.42)';
+    // Darker lower plane and a cool reflection on the claw.
+    ctx.strokeStyle = 'rgba(22,27,31,0.36)';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(11.4, -19);
-    ctx.lineTo(11.4, 8);
+    ctx.moveTo(-8.8, 5.5);
+    ctx.quadraticCurveTo(4.2, 8.0, 23.5, 2.8);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(232,239,237,0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-16.5, -1.8);
+    ctx.quadraticCurveTo(-13.2, 1.8, -8.5, 3.2);
+    ctx.stroke();
+    ctx.restore();
 
-    // dark collar where the handle enters
-    ctx.fillStyle = '#303740';
-    roundRectPath(ctx, -8.5, -10, 18, 20, 4);
+    // A narrow forged collar around the shaft, slightly darker than the head.
+    ctx.fillStyle = '#4b5155';
+    ctx.strokeStyle = '#202529';
+    ctx.lineWidth = 1.6;
+    roundRectPath(ctx, -9.2, -7.2, 12.2, 14.2, 3.2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(230,208,176,0.34)';
-    ctx.lineWidth = 1.2;
-    roundRectPath(ctx, -7, -8.5, 15, 17, 3);
     ctx.stroke();
+    ctx.fillStyle = 'rgba(236,239,233,0.24)';
+    roundRectPath(ctx, -7.6, -5.2, 8.8, 3.2, 1.6);
+    ctx.fill();
 
-    // rivets and nicks
-    ctx.fillStyle = 'rgba(24,29,35,0.8)';
-    for (const ry of [-18, 17]) {
-      ctx.beginPath();
-      ctx.arc(0.5, ry, 2.5, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,236,206,0.62)';
-      ctx.beginPath();
-      ctx.arc(-0.3, ry - 0.8, 1, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(24,29,35,0.8)';
-    }
-    ctx.strokeStyle = 'rgba(25,30,36,0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-10, 2);
-    ctx.lineTo(-3, 5);
-    ctx.moveTo(5, -21);
-    ctx.lineTo(10, -18);
-    ctx.stroke();
     ctx.restore();
   }
 
@@ -4852,7 +5146,7 @@
     ctx.lineJoin = 'round';
     // outline
     ctx.strokeStyle = '#2a190f';
-    ctx.lineWidth = 10.4;
+    ctx.lineWidth = 9.6;
     ctx.beginPath();
     ctx.moveTo(buttX, buttY);
     ctx.lineTo(hammer.x, hammer.y);
@@ -4864,7 +5158,7 @@
     poleGrad.addColorStop(0.66, '#906034');
     poleGrad.addColorStop(1, '#c59661');
     ctx.strokeStyle = poleGrad;
-    ctx.lineWidth = 6.6;
+    ctx.lineWidth = 5.9;
     ctx.beginPath();
     ctx.moveTo(buttX, buttY);
     ctx.lineTo(hammer.x, hammer.y);
@@ -4872,24 +5166,24 @@
     // highlight
     const pnx = -hvy;
     const pny = hvx;
-    ctx.strokeStyle = 'rgba(255,224,172,0.55)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(255,224,172,0.5)';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(buttX + pnx * 1.8 + hvx * 6, buttY + pny * 1.8 + hvy * 6);
-    ctx.lineTo(hammer.x + pnx * 1.8 - hvx * 14, hammer.y + pny * 1.8 - hvy * 14);
+    ctx.moveTo(buttX + pnx * 1.6 + hvx * 6, buttY + pny * 1.6 + hvy * 6);
+    ctx.lineTo(hammer.x + pnx * 1.6 - hvx * 14, hammer.y + pny * 1.6 - hvy * 14);
     ctx.stroke();
-    // grip wraps around the hand positions
-    ctx.strokeStyle = 'rgba(38,22,13,0.72)';
+    // dark leather wraps at the two grips and between them
+    ctx.strokeStyle = 'rgba(38,22,13,0.74)';
     ctx.lineWidth = 2.2;
     const gripAlong = HAMMER_LEN - gripToHead;
     const gripLimit = Math.max(2, HAMMER_LEN - 4);
-    for (const gdRaw of [gripAlong - handHalf - 5.5, gripAlong - handHalf + 5.5, gripAlong, gripAlong + handHalf - 5.5, gripAlong + handHalf + 5.5]) {
+    for (const gdRaw of [gripAlong - handHalf, gripAlong, gripAlong + handHalf]) {
       const gd = clamp(gdRaw, 2, gripLimit);
       const wx = buttX + hvx * gd;
       const wy = buttY + hvy * gd;
       ctx.beginPath();
-      ctx.moveTo(wx - pnx * 4.3, wy - pny * 4.3);
-      ctx.lineTo(wx + pnx * 4.3, wy + pny * 4.3);
+      ctx.moveTo(wx - pnx * 4.0, wy - pny * 4.0);
+      ctx.lineTo(wx + pnx * 4.0, wy + pny * 4.0);
       ctx.stroke();
     }
     ctx.restore();
@@ -5051,78 +5345,86 @@
     ctx.rotate(tilt);
 
     // neck
-    ctx.fillStyle = '#a86b49';
-    roundRectPath(ctx, -7.2, -62, 14.4, 22, 5);
+    ctx.fillStyle = '#96603f';
+    roundRectPath(ctx, -8.6, -64, 17.2, 24, 5.5);
     ctx.fill();
-    ctx.fillStyle = 'rgba(70,34,20,0.25)';
-    roundRectPath(ctx, 1, -61, 6.4, 20, 4);
+    ctx.fillStyle = 'rgba(58,29,16,0.32)';
+    roundRectPath(ctx, 1.4, -62, 7.2, 21, 4);
+    ctx.fill();
+    // shadow under the jaw
+    ctx.fillStyle = 'rgba(46,23,13,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, -58, 9.4, 4.2, 0, 0, TAU);
     ctx.fill();
 
-    // torso
-    const torsoGrad = ctx.createLinearGradient(-22, 0, 22, 0);
-    torsoGrad.addColorStop(0, '#b77a54');
-    torsoGrad.addColorStop(0.22, '#dea274');
-    torsoGrad.addColorStop(0.55, '#cc8f62');
-    torsoGrad.addColorStop(0.82, '#aa6d4a');
-    torsoGrad.addColorStop(1, '#865038');
-    ctx.beginPath();
-    ctx.moveTo(-14, 12);
-    ctx.bezierCurveTo(-19, -4, -21.5, -24, -19.5, -38);
-    ctx.bezierCurveTo(-15.5, -48.5, -7, -47, 0, -43.5);
-    ctx.bezierCurveTo(7, -47, 15.5, -48.5, 19.5, -38);
-    ctx.bezierCurveTo(21.5, -24, 19, -4, 14, 12);
-    ctx.closePath();
+    // torso: stocky shoulders sloping into the neck
+    const torsoGrad = ctx.createLinearGradient(-24, 0, 24, 0);
+    torsoGrad.addColorStop(0, '#86583b');
+    torsoGrad.addColorStop(0.2, '#c99769');
+    torsoGrad.addColorStop(0.5, '#b9855b');
+    torsoGrad.addColorStop(0.8, '#986846');
+    torsoGrad.addColorStop(1, '#704830');
+    const traceTorso = () => {
+      ctx.beginPath();
+      ctx.moveTo(-15, 14);
+      ctx.bezierCurveTo(-20, 0, -24, -18, -23.5, -34);
+      ctx.bezierCurveTo(-22.5, -43, -17, -48.5, -9.5, -50.5);
+      ctx.quadraticCurveTo(0, -46, 9.5, -50.5);
+      ctx.bezierCurveTo(17, -48.5, 22.5, -43, 23.5, -34);
+      ctx.bezierCurveTo(24, -18, 20, 0, 15, 14);
+      ctx.closePath();
+    };
+    traceTorso();
     ctx.fillStyle = torsoGrad;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(69,34,21,0.62)';
+    ctx.strokeStyle = 'rgba(61,30,18,0.62)';
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // torso shading: side planes, chest and stomach
+    // torso shading: side planes, chest and shoulder masses
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-14, 12);
-    ctx.bezierCurveTo(-19, -4, -21.5, -24, -19.5, -38);
-    ctx.bezierCurveTo(-15.5, -48.5, -7, -47, 0, -43.5);
-    ctx.bezierCurveTo(7, -47, 15.5, -48.5, 19.5, -38);
-    ctx.bezierCurveTo(21.5, -24, 19, -4, 14, 12);
-    ctx.closePath();
+    traceTorso();
     ctx.clip();
-    ctx.fillStyle = 'rgba(92,44,27,0.24)';
+    ctx.fillStyle = 'rgba(84,40,24,0.26)';
     ctx.beginPath();
-    ctx.ellipse(14, -14, 9, 27, -0.08, 0, TAU);
+    ctx.ellipse(17, -12, 9, 30, -0.08, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,213,166,0.14)';
+    ctx.fillStyle = 'rgba(255,214,170,0.14)';
     ctx.beginPath();
-    ctx.ellipse(-11, -18, 7, 22, 0.1, 0, TAU);
+    ctx.ellipse(-13, -18, 7.5, 24, 0.1, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(100,53,34,0.36)';
+    // shadow under the chin / neck
+    ctx.fillStyle = 'rgba(58,30,18,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, -46, 11, 6, 0, 0, TAU);
+    ctx.fill();
+    // collarbones and chest plane
+    ctx.strokeStyle = 'rgba(92,50,32,0.4)';
     ctx.lineWidth = 1.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    // pectoral sweep
-    ctx.moveTo(-16, -25);
-    ctx.quadraticCurveTo(-9, -19, 0, -23.5);
-    ctx.quadraticCurveTo(9, -19, 16, -25);
-    // center line
-    ctx.moveTo(0, -35);
-    ctx.lineTo(0, -22);
-    // ab hints
-    ctx.moveTo(-7, -13);
-    ctx.quadraticCurveTo(0, -10.5, 7, -13);
-    ctx.moveTo(-6, -3);
-    ctx.quadraticCurveTo(0, -1, 6, -3);
-    // collar bones
-    ctx.moveTo(-15, -40.5);
-    ctx.quadraticCurveTo(-8, -37, -2, -39);
-    ctx.moveTo(2, -39);
-    ctx.quadraticCurveTo(8, -37, 15, -40.5);
+    ctx.moveTo(-21, -42.5);
+    ctx.quadraticCurveTo(-13, -41.5, -4.5, -39.5);
+    ctx.moveTo(4.5, -39.5);
+    ctx.quadraticCurveTo(13, -41.5, 21, -42.5);
+    ctx.moveTo(0, -37.5);
+    ctx.lineTo(0, -25);
+    ctx.moveTo(-17, -27);
+    ctx.quadraticCurveTo(-9, -23.5, -1, -25.5);
+    ctx.moveTo(1, -25.5);
+    ctx.quadraticCurveTo(9, -23.5, 17, -27);
     ctx.stroke();
-    // navel
-    ctx.strokeStyle = 'rgba(83,43,28,0.5)';
-    ctx.lineWidth = 1.6;
+    // sparse chest hair
+    ctx.strokeStyle = 'rgba(56,36,25,0.26)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(0, 4, 2.2, 0.2, Math.PI - 0.3);
+    for (let i = 0; i < 10; i++) {
+      const hxp = (seeded(i * 3.7 + 11) - 0.5) * 17;
+      const hyp = -34.5 + seeded(i * 5.1 + 4) * 9;
+      const bend = (seeded(i * 2.3 + 8) - 0.5) * 2.0;
+      ctx.moveTo(hxp, hyp);
+      ctx.quadraticCurveTo(hxp + bend, hyp + 1.5, hxp + bend * 0.4 - 0.5, hyp + 3.2);
+    }
     ctx.stroke();
     ctx.restore();
 
@@ -5132,165 +5434,227 @@
     const hy = -73.5;
     const blink = fract(time * 0.19 + 0.42) > 0.968;
 
-    // ears
-    ctx.fillStyle = '#b37653';
-    ctx.strokeStyle = 'rgba(67,33,21,0.7)';
+    // Ears sit farther out on a wider skull.
+    ctx.fillStyle = '#a87351';
+    ctx.strokeStyle = 'rgba(64,32,20,0.7)';
     ctx.lineWidth = 1.4;
     for (const s of [-1, 1]) {
       ctx.beginPath();
-      ctx.ellipse(hx + s * 15.4, hy + 2, 3.8, 5.3, s * 0.22, 0, TAU);
+      ctx.ellipse(hx + s * 17.1, hy + 1.6, 4.0, 5.6, s * 0.18, 0, TAU);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(88,45,30,0.5)';
+      ctx.strokeStyle = 'rgba(86,44,29,0.5)';
       ctx.beginPath();
-      ctx.arc(hx + s * 15.2, hy + 2, 2, s > 0 ? -0.8 : Math.PI - 0.9, s > 0 ? 0.8 : Math.PI + 0.9);
+      ctx.arc(hx + s * 17.0, hy + 1.6, 2.1, s > 0 ? -0.8 : Math.PI - 0.9, s > 0 ? 0.8 : Math.PI + 0.9);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(67,33,21,0.7)';
+      ctx.strokeStyle = 'rgba(64,32,20,0.7)';
     }
 
-    // hair tufts behind the temples
-    ctx.fillStyle = '#574135';
+    // Short brown hair on the crown and a close-cropped beard shadow. No long
+    // sideburns, full cheeks of beard, or hanging moustache.
+    const hairGrad = ctx.createLinearGradient(0, hy - 17, 0, hy + 8);
+    hairGrad.addColorStop(0, '#4a3528');
+    hairGrad.addColorStop(0.62, '#3b2a21');
+    hairGrad.addColorStop(1, '#2a1d18');
+    ctx.fillStyle = hairGrad;
     ctx.beginPath();
-    ctx.ellipse(hx - 13.6, hy - 0.5, 4.2, 7.7, -0.25, 0, TAU);
-    ctx.ellipse(hx + 13.6, hy - 0.5, 4.2, 7.7, 0.25, 0, TAU);
+    ctx.moveTo(hx - 15.4, hy - 3.2);
+    ctx.bezierCurveTo(hx - 16.2, hy - 10.6, hx - 12.2, hy - 17.2, hx - 4.2, hy - 18.5);
+    ctx.bezierCurveTo(hx + 3.8, hy - 20.2, hx + 12.8, hy - 15.8, hx + 15.4, hy - 7.2);
+    ctx.lineTo(hx + 15.1, hy - 1.2);
+    ctx.quadraticCurveTo(hx + 9.2, hy - 7.2, hx + 1.2, hy - 7.8);
+    ctx.quadraticCurveTo(hx - 7.8, hy - 8.2, hx - 15.4, hy - 3.2);
+    ctx.closePath();
     ctx.fill();
 
-    // face
-    const faceGrad = ctx.createRadialGradient(hx - 4.8, hy - 5.2, 2, hx, hy, 17);
-    faceGrad.addColorStop(0, '#f4c194');
-    faceGrad.addColorStop(0.52, '#d99a6c');
-    faceGrad.addColorStop(1, '#a66646');
+    // Face: broad jaw and cheekbones, with a slightly heavier lower face than
+    // the earlier rounded cartoon head.
+    const faceGrad = ctx.createLinearGradient(hx - 12, hy - 16, hx + 15, hy + 18);
+    faceGrad.addColorStop(0, '#e3b584');
+    faceGrad.addColorStop(0.34, '#cf9b6c');
+    faceGrad.addColorStop(0.72, '#b67b53');
+    faceGrad.addColorStop(1, '#8d593d');
     ctx.fillStyle = faceGrad;
     ctx.beginPath();
-    ctx.arc(hx, hy, 16, 0, TAU);
+    ctx.moveTo(hx - 14.8, hy - 8.4);
+    ctx.bezierCurveTo(hx - 16.2, hy - 1.4, hx - 14.4, hy + 7.2, hx - 10.8, hy + 12.2);
+    ctx.bezierCurveTo(hx - 7.2, hy + 17.2, hx - 2.8, hy + 19.0, hx + 0.6, hy + 18.4);
+    ctx.bezierCurveTo(hx + 6.8, hy + 18.2, hx + 11.8, hy + 14.2, hx + 14.2, hy + 8.2);
+    ctx.bezierCurveTo(hx + 16.4, hy + 1.6, hx + 15.5, hy - 7.8, hx + 12.2, hy - 12.4);
+    ctx.bezierCurveTo(hx + 7.2, hy - 18.2, hx - 8.8, hy - 18.0, hx - 14.8, hy - 8.4);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(71,35,22,0.6)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(66,32,20,0.62)';
+    ctx.lineWidth = 1.55;
     ctx.stroke();
 
-    // sunlit bald crown
-    ctx.fillStyle = 'rgba(255,230,187,0.2)';
+    // Close stubble, clipped to the jaw and lower cheek only.
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(hx - 4.2, hy - 8.2, 7.2, 4.2, -0.45, 0, TAU);
+    ctx.moveTo(hx - 13.8, hy + 1.2);
+    ctx.bezierCurveTo(hx - 11.8, hy + 10.2, hx - 7.2, hy + 16.2, hx + 0.2, hy + 17.2);
+    ctx.bezierCurveTo(hx + 7.2, hy + 16.8, hx + 12.2, hy + 11.2, hx + 13.8, hy + 2.2);
+    ctx.bezierCurveTo(hx + 8.2, hy + 5.2, hx - 7.2, hy + 5.0, hx - 13.8, hy + 1.2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(47,34,27,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(hx - 13.8, hy + 1.2);
+    ctx.bezierCurveTo(hx - 11.8, hy + 10.2, hx - 7.2, hy + 16.2, hx + 0.2, hy + 17.2);
+    ctx.bezierCurveTo(hx + 7.2, hy + 16.8, hx + 12.2, hy + 11.2, hx + 13.8, hy + 2.2);
+    ctx.bezierCurveTo(hx + 8.2, hy + 5.2, hx - 7.2, hy + 5.0, hx - 13.8, hy + 1.2);
+    ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = 'rgba(35,25,21,0.34)';
+    for (let i = 0; i < 38; i++) {
+      const rx = (seeded(i * 3.7 + 4) - 0.5) * 25;
+      const ry = 2.4 + seeded(i * 5.3 + 8) * 14.2;
+      ctx.fillRect(hx + rx, hy + ry, 0.75, 0.75);
+    }
+    ctx.restore();
 
-    // sideburns
-    ctx.fillStyle = '#574135';
+    // Strong brow ridge and heavier nasal bridge.
+    ctx.strokeStyle = 'rgba(103,58,37,0.38)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(hx - 7.2 + look, hy - 10.8);
+    ctx.quadraticCurveTo(hx + look, hy - 12.2, hx + 7.2 + look, hy - 10.8);
+    ctx.moveTo(hx - 5.8 + look, hy - 8.4);
+    ctx.quadraticCurveTo(hx + look, hy - 9.4, hx + 5.8 + look, hy - 8.4);
+    ctx.stroke();
+
+    // Deep-set eyes with a heavy, low brow. The eyes are smaller and more
+    // horizontally compressed than the previous character pass.
+    const eyeY = hy - 1.8;
+    const eyeGaze = look * 1.25;
+    ctx.save();
     for (const s of [-1, 1]) {
+      ctx.fillStyle = 'rgba(70,38,24,0.34)';
       ctx.beginPath();
-      ctx.moveTo(hx + s * 15.3, hy - 3.8);
-      ctx.quadraticCurveTo(hx + s * 14.6, hy + 4.8, hx + s * 10.8, hy + 8.2);
-      ctx.lineTo(hx + s * 11.4, hy - 1.2);
-      ctx.closePath();
+      ctx.ellipse(hx + s * 6.2 + eyeGaze * 0.32, eyeY + 0.5, 4.5, 2.7, 0, 0, TAU);
       ctx.fill();
     }
-
-    // eyes
-    const eyeY = hy - 3.1;
-    ctx.save();
     if (blink && !scared) {
-      ctx.strokeStyle = '#3c251a';
+      ctx.strokeStyle = '#352017';
       ctx.lineWidth = 1.8;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(hx - 8 + look, eyeY);
-      ctx.quadraticCurveTo(hx - 5.2 + look, eyeY + 1.3, hx - 2.4 + look, eyeY);
-      ctx.moveTo(hx + 2.4 + look, eyeY);
-      ctx.quadraticCurveTo(hx + 5.2 + look, eyeY + 1.3, hx + 8 + look, eyeY);
+      ctx.moveTo(hx - 9.0 + eyeGaze, eyeY + 0.4);
+      ctx.quadraticCurveTo(hx - 6.2 + eyeGaze, eyeY + 1.4, hx - 3.2 + eyeGaze, eyeY + 0.4);
+      ctx.moveTo(hx + 3.2 + eyeGaze, eyeY + 0.4);
+      ctx.quadraticCurveTo(hx + 6.2 + eyeGaze, eyeY + 1.4, hx + 9.0 + eyeGaze, eyeY + 0.4);
       ctx.stroke();
     } else {
       for (const s of [-1, 1]) {
-        const ex = hx + s * 5.3 + look * 1.5;
-        ctx.fillStyle = 'rgba(255,244,224,0.92)';
+        const ex = hx + s * 6.2 + eyeGaze;
+        const eh = scared ? 2.2 : 1.55;
+        ctx.fillStyle = 'rgba(245,235,217,0.92)';
         ctx.beginPath();
-        ctx.ellipse(ex, eyeY, 2.9, scared ? 2.8 : 2.1, 0, 0, TAU);
+        ctx.ellipse(ex, eyeY, 2.65, eh, 0, 0, TAU);
         ctx.fill();
-        ctx.fillStyle = '#2b1810';
+        ctx.fillStyle = '#3a2416';
         ctx.beginPath();
-        ctx.arc(ex + look * 1.0, eyeY + 0.1, 1.4, 0, TAU);
+        ctx.arc(ex + eyeGaze * 0.32, eyeY + 0.15, 1.22, 0, TAU);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.fillStyle = '#120b08';
         ctx.beginPath();
-        ctx.arc(ex + look * 1.0 - 0.5, eyeY - 0.5, 0.45, 0, TAU);
+        ctx.arc(ex + eyeGaze * 0.32, eyeY + 0.15, 0.65, 0, TAU);
         ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.beginPath();
+        ctx.arc(ex + eyeGaze * 0.32 - 0.42, eyeY - 0.32, 0.36, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#382117';
+        ctx.lineWidth = 1.25;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ex, eyeY + 0.55, 2.85, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
       }
     }
     ctx.restore();
 
-    // eyebrows
-    ctx.strokeStyle = '#4b352b';
-    ctx.lineWidth = 2.2;
+    // Straight, low eyebrows rather than bushy tufts.
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    if (scared) {
-      ctx.moveTo(hx - 9.2 + look, hy - 8.8);
-      ctx.quadraticCurveTo(hx - 5.3 + look, hy - 11.4, hx - 2.2 + look, hy - 9.2);
-      ctx.moveTo(hx + 2.2 + look, hy - 9.2);
-      ctx.quadraticCurveTo(hx + 5.3 + look, hy - 11.4, hx + 9.2 + look, hy - 8.8);
-    } else {
-      const innerY = hy - 7.7 + strain * 1.7;
-      const outerY = hy - 9.4 + strain * 0.3;
-      ctx.moveTo(hx - 9.4 + look, outerY);
-      ctx.lineTo(hx - 2.3 + look, innerY);
-      ctx.moveTo(hx + 2.3 + look, innerY);
-      ctx.lineTo(hx + 9.4 + look, outerY);
-    }
-    ctx.stroke();
-
-    // nose
-    ctx.strokeStyle = 'rgba(103,56,37,0.78)';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.moveTo(hx + look * 2.6, hy - 2.2);
-    ctx.quadraticCurveTo(hx + look * 4.9 + 1.2, hy + 1.8, hx + look * 2.9, hy + 3.1);
-    ctx.stroke();
-
-    // beard
-    const beardGrad = ctx.createLinearGradient(0, hy + 3, 0, hy + 18);
-    beardGrad.addColorStop(0, '#614a3c');
-    beardGrad.addColorStop(1, '#46342c');
-    ctx.fillStyle = beardGrad;
-    ctx.beginPath();
-    ctx.moveTo(hx - 14.6, hy + 1.6);
-    ctx.bezierCurveTo(hx - 14, hy + 11.6, hx - 8, hy + 18, hx, hy + 18);
-    ctx.bezierCurveTo(hx + 8, hy + 18, hx + 14, hy + 11.6, hx + 14.6, hy + 1.6);
-    ctx.bezierCurveTo(hx + 11, hy + 7.8, hx + 6, hy + 9.8, hx, hy + 9.8);
-    ctx.bezierCurveTo(hx - 6, hy + 9.8, hx - 11, hy + 7.8, hx - 14.6, hy + 1.6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(36,22,17,0.5)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(205,182,157,0.3)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(hx - 6, hy + 12.5);
-    ctx.quadraticCurveTo(hx - 3, hy + 15.3, hx - 1, hy + 15.4);
-    ctx.moveTo(hx + 3, hy + 14.4);
-    ctx.quadraticCurveTo(hx + 6, hy + 12.8, hx + 7.5, hy + 10.8);
-    ctx.stroke();
-
-    // moustache
-    ctx.fillStyle = '#4e3930';
-    ctx.beginPath();
-    ctx.ellipse(hx + look * 2.4 - 3.4, hy + 6.1, 3.9, 2.1, -0.2, 0, TAU);
-    ctx.ellipse(hx + look * 2.4 + 3.4, hy + 6.1, 3.9, 2.1, 0.2, 0, TAU);
-    ctx.fill();
-
-    // mouth
-    const mouthX = hx + look * 2.3;
-    if (scared || strain > 0.86) {
-      ctx.fillStyle = '#371a13';
+    const browLift = scared ? 1.2 : 0;
+    for (const s of [-1, 1]) {
+      ctx.strokeStyle = '#3d2b22';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(mouthX, hy + 8.7, 2.4, scared ? 2.6 : 1.8, 0, 0, TAU);
+      ctx.moveTo(hx + s * 10.2 + look * 0.55, hy - 7.6 + browLift);
+      ctx.quadraticCurveTo(hx + s * 6.5 + look * 0.55, hy - 8.5 + browLift,
+        hx + s * 2.5 + look, hy - (scared ? 8.2 : 6.8) + browLift * 0.35 + strain * 0.8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,128,108,0.28)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(hx + s * 9.2 + look * 0.55, hy - 8.2 + browLift);
+      ctx.quadraticCurveTo(hx + s * 6.2 + look * 0.55, hy - 8.9 + browLift,
+        hx + s * 3.2 + look, hy - (scared ? 8.6 : 7.2) + browLift * 0.35 + strain * 0.8);
+      ctx.stroke();
+    }
+
+    // Strong, slightly hooked nose with a defined bridge and small nostrils.
+    const noseX = hx + look * 1.8;
+    ctx.strokeStyle = 'rgba(255,226,190,0.3)';
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.moveTo(noseX - 1.5, hy - 2.8);
+    ctx.lineTo(noseX - 0.2, hy + 2.4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(86,47,31,0.82)';
+    ctx.lineWidth = 1.55;
+    ctx.beginPath();
+    ctx.moveTo(noseX + 1.8, hy - 2.8);
+    ctx.quadraticCurveTo(noseX + 4.2, hy + 1.4, noseX + 2.8, hy + 4.2);
+    ctx.quadraticCurveTo(noseX + 1.2, hy + 5.3, noseX - 1.8, hy + 3.8);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(57,31,22,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(noseX - 1.15, hy + 3.65, 0.85, 0.48, -0.25, 0, TAU);
+    ctx.ellipse(noseX + 2.15, hy + 3.75, 0.8, 0.45, 0.25, 0, TAU);
+    ctx.fill();
+
+    // Close-cropped stubble on the upper lip and jaw, not a beard.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(hx - 11.8, hy + 2.2);
+    ctx.bezierCurveTo(hx - 9.8, hy + 9.2, hx - 6.2, hy + 14.2, hx + 0.2, hy + 15.2);
+    ctx.bezierCurveTo(hx + 6.2, hy + 14.8, hx + 10.2, hy + 10.2, hx + 11.8, hy + 2.2);
+    ctx.bezierCurveTo(hx + 7.2, hy + 5.2, hx - 7.2, hy + 5.2, hx - 11.8, hy + 2.2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(41,29,24,0.2)';
+    ctx.fillRect(hx - 13, hy + 1, 26, 16);
+    ctx.fillStyle = 'rgba(31,22,18,0.32)';
+    for (let i = 0; i < 26; i++) {
+      const sx = hx + (seeded(i * 3.1 + 5) - 0.5) * 20;
+      const sy = hy + 3.2 + seeded(i * 4.7 + 2) * 10.8;
+      ctx.fillRect(sx, sy, 0.7, 0.7);
+    }
+    ctx.restore();
+
+    // Mouth sits low on the strong jaw; a thin moustache shadow above it.
+    const mouthX = hx + look * 1.8;
+    ctx.fillStyle = 'rgba(49,33,27,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(mouthX, hy + 7.2, 7.2, 2.2, 0, 0, TAU);
+    ctx.fill();
+    if (scared || strain > 0.86) {
+      ctx.fillStyle = '#2f1510';
+      ctx.beginPath();
+      ctx.ellipse(mouthX, hy + 10.2, 2.8, scared ? 2.25 : 1.65, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(166,98,72,0.72)';
+      ctx.beginPath();
+      ctx.ellipse(mouthX, hy + 11.8, 2.1, 0.72, 0, 0, TAU);
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#3f2017';
-      ctx.lineWidth = 1.6;
-      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#351b13';
+      ctx.lineWidth = 1.55;
       ctx.beginPath();
-      ctx.moveTo(mouthX - 3.6, hy + 8.3);
-      ctx.quadraticCurveTo(mouthX, hy + 9.8 - strain * 0.7, mouthX + 3.6, hy + 8.3);
+      ctx.moveTo(mouthX - 4.2, hy + 10.2 + strain * 0.3);
+      ctx.quadraticCurveTo(mouthX, hy + 9.1 - strain * 0.65, mouthX + 4.2, hy + 10.2 + strain * 0.3);
       ctx.stroke();
     }
     ctx.restore();
@@ -5300,103 +5664,158 @@
     ctx.translate(body.x, body.y);
     ctx.rotate(clamp(lean * 0.14, -0.045, 0.045));
 
-    // handles behind the rim
-    ctx.strokeStyle = '#14100e';
-    ctx.lineWidth = 5.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.ellipse(-38, -15, 8.4, 10.2, 0.25, Math.PI * 0.4, Math.PI * 1.7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(38, -15, 8.4, 10.2, -0.25, Math.PI * 0.3, Math.PI * 1.6);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(236,170,104,0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(-38, -15, 8.4, 10.2, 0.25, Math.PI * 0.75, Math.PI * 1.35);
-    ctx.stroke();
+    // ring handles on iron lugs, hanging from the rim
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * 39.5, -15.5);
+      ctx.rotate(s * -0.12);
+      // lug
+      ctx.fillStyle = '#1b1e21';
+      ctx.strokeStyle = '#08090a';
+      ctx.lineWidth = 1.4;
+      roundRectPath(ctx, s > 0 ? -4.2 : -5.6, -7.0, 9.6, 10.5, 3.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(170,182,194,0.3)';
+      roundRectPath(ctx, s > 0 ? -1.8 : -3.2, -5.8, 4.2, 2.4, 1.2);
+      ctx.fill();
+      // thick iron ring
+      ctx.strokeStyle = '#0b0c0e';
+      ctx.lineWidth = 6.0;
+      ctx.beginPath();
+      ctx.arc(s * 2.6, 3.4, 8.8, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = '#3d4248';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(s * 2.6, 3.4, 8.8, Math.PI * 0.5, Math.PI * 1.48);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(198,210,220,0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(s * 2.6, 3.4, 8.8, Math.PI * 0.92, Math.PI * 1.3);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // little foot / base
-    ctx.fillStyle = '#131010';
-    roundRectPath(ctx, -17, 27, 34, 8, 4);
-    ctx.fill();
+    // pot profile, shared by the fill and the clipped shading below: widest
+    // at the belly, tucked in at the neck so it reads as a round cauldron
+    const tracePot = () => {
+      ctx.beginPath();
+      ctx.moveTo(-39.5, -22);
+      ctx.bezierCurveTo(-46.5, -10, -47.5, 8, -38.5, 22.5);
+      ctx.bezierCurveTo(-33, 30.5, -26.5, 34.0, -18, 34.8);
+      ctx.quadraticCurveTo(0, 37.2, 18, 34.8);
+      ctx.bezierCurveTo(26.5, 34.0, 33, 30.5, 38.5, 22.5);
+      ctx.bezierCurveTo(47.5, 8, 46.5, -10, 39.5, -22);
+      ctx.closePath();
+    };
 
-    // pot body
-    const potGrad = ctx.createLinearGradient(-39, 0, 39, 0);
-    potGrad.addColorStop(0, '#271f1c');
-    potGrad.addColorStop(0.16, '#4b372c');
-    potGrad.addColorStop(0.34, '#69503f');
-    potGrad.addColorStop(0.52, '#392d28');
-    potGrad.addColorStop(0.78, '#1c1818');
-    potGrad.addColorStop(1, '#0f0d0e');
-    ctx.beginPath();
-    ctx.moveTo(-34, -20);
-    ctx.bezierCurveTo(-43, -2, -37, 24, -22, 33);
-    ctx.quadraticCurveTo(0, 39, 22, 33);
-    ctx.bezierCurveTo(37, 24, 43, -2, 34, -20);
-    ctx.closePath();
+    // dark cast iron with a cool steel sheen
+    const potGrad = ctx.createLinearGradient(-46, 0, 46, 0);
+    potGrad.addColorStop(0, '#171a1d');
+    potGrad.addColorStop(0.13, '#41474e');
+    potGrad.addColorStop(0.28, '#616971');
+    potGrad.addColorStop(0.44, '#3e444b');
+    potGrad.addColorStop(0.62, '#25292e');
+    potGrad.addColorStop(0.81, '#131518');
+    potGrad.addColorStop(1, '#0a0b0d');
+    tracePot();
     ctx.fillStyle = potGrad;
     ctx.fill();
-    ctx.strokeStyle = '#0a0808';
+    ctx.strokeStyle = '#060708';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // curved highlight on the belly
-    ctx.strokeStyle = 'rgba(255,190,124,0.26)';
-    ctx.lineWidth = 3.8;
-    ctx.lineCap = 'round';
+    // clipped shading: bottom soot, reflected sky, warm sunset edge, dimples
+    ctx.save();
+    tracePot();
+    ctx.clip();
+    // soot gathering toward the base
+    const baseShade = ctx.createLinearGradient(0, -18, 0, 37);
+    baseShade.addColorStop(0, 'rgba(0,0,0,0)');
+    baseShade.addColorStop(0.55, 'rgba(0,0,0,0.16)');
+    baseShade.addColorStop(1, 'rgba(0,0,0,0.58)');
+    ctx.fillStyle = baseShade;
+    ctx.fillRect(-50, -24, 100, 64);
+    // soft sky reflection on the lit flank
+    ctx.save();
+    ctx.translate(-22, 0);
+    ctx.rotate(-0.07);
+    ctx.scale(0.34, 1);
+    const sheen = ctx.createRadialGradient(0, -1, 2, 0, -1, 27);
+    sheen.addColorStop(0, 'rgba(210,226,240,0.3)');
+    sheen.addColorStop(0.45, 'rgba(186,205,222,0.14)');
+    sheen.addColorStop(1, 'rgba(186,205,222,0)');
+    ctx.fillStyle = sheen;
     ctx.beginPath();
-    ctx.arc(0, 5, 30.5, Math.PI * 0.76, Math.PI * 1.18);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,225,190,0.11)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 5, 26, Math.PI * 0.8, Math.PI * 1.04);
-    ctx.stroke();
-    // cool bounce on the shadow side
-    ctx.strokeStyle = 'rgba(155,168,190,0.12)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(0, 6, 30, Math.PI * 0.1, Math.PI * 0.34);
-    ctx.stroke();
-
-    // rim
-    const rimGrad = ctx.createLinearGradient(-40, 0, 40, 0);
-    rimGrad.addColorStop(0, '#3d2d24');
-    rimGrad.addColorStop(0.26, '#614736');
-    rimGrad.addColorStop(0.55, '#302520');
-    rimGrad.addColorStop(0.82, '#1c1715');
-    rimGrad.addColorStop(1, '#0f0d0d');
-    ctx.fillStyle = rimGrad;
-    roundRectPath(ctx, -40, -28, 80, 11, 5.5);
+    ctx.arc(0, -1, 27, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(7,5,5,0.85)';
+    ctx.restore();
+    // warm sunset bounce on the lower right
+    ctx.save();
+    ctx.translate(31, 12);
+    ctx.scale(0.42, 1);
+    const bounce = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+    bounce.addColorStop(0, 'rgba(232,150,90,0.22)');
+    bounce.addColorStop(1, 'rgba(232,150,90,0)');
+    ctx.fillStyle = bounce;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // subtle hammered cast-iron dimples
+    for (let i = 0; i < 16; i++) {
+      const px = (seeded(i * 3.3 + 2) - 0.5) * 68;
+      const py = -12 + seeded(i * 5.7 + 7) * 42;
+      const r = 0.8 + seeded(i * 7.1 + 3) * 1.1;
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, r, r * 0.72, 0.3, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(206,218,228,0.055)';
+      ctx.beginPath();
+      ctx.ellipse(px - 0.5, py - 0.7, r * 0.66, r * 0.4, 0.3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // thick rolled rim, a little narrower than the belly
+    const rimGrad = ctx.createLinearGradient(-42, 0, 42, 0);
+    rimGrad.addColorStop(0, '#1b1f23');
+    rimGrad.addColorStop(0.15, '#646c74');
+    rimGrad.addColorStop(0.32, '#868f97');
+    rimGrad.addColorStop(0.55, '#434950');
+    rimGrad.addColorStop(0.8, '#1f2328');
+    rimGrad.addColorStop(1, '#0c0e10');
+    ctx.fillStyle = rimGrad;
+    roundRectPath(ctx, -42, -29.5, 84, 13.5, 6.6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(5,6,7,0.92)';
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    const rimLight = ctx.createLinearGradient(-40, 0, 40, 0);
-    rimLight.addColorStop(0, 'rgba(255,218,162,0.86)');
-    rimLight.addColorStop(0.3, 'rgba(255,206,142,0.55)');
-    rimLight.addColorStop(0.62, 'rgba(255,206,142,0.15)');
-    rimLight.addColorStop(1, 'rgba(255,206,142,0.03)');
-    ctx.strokeStyle = rimLight;
+    // bright top of the lip
+    const lipGrad = ctx.createLinearGradient(-42, 0, 42, 0);
+    lipGrad.addColorStop(0, 'rgba(214,226,236,0.18)');
+    lipGrad.addColorStop(0.18, 'rgba(240,246,252,0.78)');
+    lipGrad.addColorStop(0.5, 'rgba(202,214,226,0.34)');
+    lipGrad.addColorStop(0.85, 'rgba(160,174,186,0.1)');
+    lipGrad.addColorStop(1, 'rgba(120,132,144,0.04)');
+    ctx.strokeStyle = lipGrad;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(-34, -25.3);
-    ctx.lineTo(33, -25.3);
+    ctx.moveTo(-35.5, -26.2);
+    ctx.lineTo(35, -26.2);
     ctx.stroke();
 
-    // rim rivets
-    for (const rx of [-27, -9, 9, 27]) {
-      ctx.fillStyle = 'rgba(12,9,8,0.7)';
-      ctx.beginPath();
-      ctx.arc(rx, -21.5, 1.9, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,214,162,0.5)';
-      ctx.beginPath();
-      ctx.arc(rx - 0.55, -22.1, 0.75, 0, TAU);
-      ctx.fill();
-    }
+    // rolled lower edge of the lip
+    ctx.strokeStyle = 'rgba(6,8,10,0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-38, -17.6);
+    ctx.quadraticCurveTo(0, -16.2, 38, -17.6);
+    ctx.stroke();
     ctx.restore();
 
     // --- Swing trail ---------------------------------------------------------
@@ -5417,13 +5836,14 @@
       ctx.restore();
     }
 
-    // Arms and hands wrap over the handle in front of the body.
+    // Arms wrap over the handle in front of the body, fists closed on the
+    // shaft at the two grip points.
     drawArm(farS, farHand, true);
-    drawHand(farHand.x, farHand.y, angle, '#ba8060');
+    drawHand(farHand.x, farHand.y, angle, '#a97752', true);
 
-    // near arm and hand sit on top
+    // near arm sits on top
     drawArm(nearS, nearHand, false);
-    drawHand(nearHand.x, nearHand.y, angle, '#d99d70');
+    drawHand(nearHand.x, nearHand.y, angle, '#c69164', false);
   }
 
   function drawAimReticle(time) {
@@ -5462,12 +5882,9 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Screen-space UI drawn on the canvas: motes, progress rail, off-screen arrow
+  // Screen-space UI drawn on the canvas: motes, off-screen arrow
   // ---------------------------------------------------------------------------
   const safe = { top: 0, bottom: 0, left: 0, right: 0 };
-  let displayPercent = 0;
-  let lastElevationM = -1;
-  let lastTimeText = '';
   let debugFreeze = false;
 
   function worldToScreen(wx, wy) {
@@ -5507,106 +5924,7 @@
     ctx.restore();
   }
 
-  function drawProgressRail(time) {
-    if (state === 'menu') return;
-    const short = viewH < 560;
-    const x = viewW - (short ? 15 : 17);
-    const top = safe.top + (short ? 84 : 110);
-    const bottom = viewH - safe.bottom - (short ? 58 : 80);
-    if (bottom - top < 90) return;
-    const p = clamp(displayPercent, 0, 1);
-    const markerY = lerp(bottom, top, p);
-    ctx.save();
-    ctx.lineCap = 'round';
 
-    // track
-    ctx.strokeStyle = 'rgba(16,9,6,0.36)';
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, bottom);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,232,195,0.24)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, bottom);
-    ctx.stroke();
-
-    // filled climb
-    const g = ctx.createLinearGradient(0, bottom, 0, top);
-    g.addColorStop(0, '#ff9648');
-    g.addColorStop(0.55, '#ffcb72');
-    g.addColorStop(1, '#fff0c7');
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 2.8;
-    ctx.shadowColor = 'rgba(255,163,66,0.75)';
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.moveTo(x, bottom);
-    ctx.lineTo(x, markerY);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // stage ticks
-    for (const tier of [4, 8, 12, 16, 19]) {
-      const pl = platforms[tier - 1];
-      if (!pl) continue;
-      const tp = clamp((START_CENTER_Y - (pl.y - BODY_R)) / TOTAL_ELEV, 0, 1);
-      const ty = lerp(bottom, top, tp);
-      const reached = displayPercent >= tp - 0.006;
-      ctx.strokeStyle = reached ? 'rgba(255,226,168,0.88)' : 'rgba(255,234,203,0.3)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(x - 5.5, ty);
-      ctx.lineTo(x + 5.5, ty);
-      ctx.stroke();
-    }
-
-    // fork on the ground
-    ctx.fillStyle = 'rgba(20,12,8,0.7)';
-    ctx.strokeStyle = 'rgba(255,225,180,0.4)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(x, bottom, 3.4, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-
-    // tiny summit mountains
-    ctx.strokeStyle = 'rgba(255,226,168,0.85)';
-    ctx.lineWidth = 1.8;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - 8.5, top - 10);
-    ctx.lineTo(x - 2.5, top - 20);
-    ctx.lineTo(x + 0.8, top - 15);
-    ctx.lineTo(x + 4.2, top - 19.5);
-    ctx.lineTo(x + 9, top - 10);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,241,207,0.9)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(x - 5.4, top - 15.2);
-    ctx.lineTo(x - 2.5, top - 20);
-    ctx.lineTo(x + 0.3, top - 16.3);
-    ctx.stroke();
-
-    // marker
-    const pulse = 0.5 + 0.5 * Math.sin(time * 3.4);
-    softEllipse(x, markerY, 20 + pulse * 4, 20 + pulse * 4, '255,193,92', 0.24);
-    ctx.fillStyle = '#20120b';
-    ctx.strokeStyle = '#ffe5b2';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(x, markerY, 6.8, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffd06e';
-    ctx.beginPath();
-    ctx.arc(x, markerY, 2.7, 0, TAU);
-    ctx.fill();
-    ctx.restore();
-  }
 
   function drawOffscreenIndicator() {
     if (state !== 'playing') return;
@@ -5721,27 +6039,13 @@
     ctx.restore();
 
     drawAtmosphere(time, skyAmount());
-    drawProgressRail(time);
     drawOffscreenIndicator();
     drawFreeCameraPill();
   }
 
   // ---------------------------------------------------------------------------
-  // HUD, frame loop and wiring
+  // Frame loop and wiring
   // ---------------------------------------------------------------------------
-  function updateHudDom() {
-    const m = Math.max(0, Math.round((START_CENTER_Y - body.y) * M_PER_PX));
-    if (m !== lastElevationM) {
-      lastElevationM = m;
-      ui.elevation.textContent = `${m}m`;
-    }
-    const t = formatTime(elapsed);
-    if (t !== lastTimeText) {
-      lastTimeText = t;
-      ui.timer.textContent = t;
-    }
-  }
-
   let lastFrameStamp = 0;
   let accumulator = 0;
 
@@ -5768,16 +6072,12 @@
         shakeX = shake > 0.03 ? (Math.random() * 2 - 1) * shake : 0;
         shakeY = shake > 0.03 ? (Math.random() * 2 - 1) * shake * 0.8 : 0;
       }
-      displayPercent = damp(displayPercent, progressValue(), 9, dt);
-      updateHudDom();
     } else if (state === 'won') {
       simTime += dt;
       updateParticles(dt);
       shake = damp(shake, 0, 5, dt);
       shakeX = shake > 0.03 ? (Math.random() * 2 - 1) * shake : 0;
       shakeY = shake > 0.03 ? (Math.random() * 2 - 1) * shake * 0.8 : 0;
-    } else if (state === 'menu') {
-      updateHudDom();
     }
 
     render(now);
@@ -5818,12 +6118,6 @@
   ui.playAgainBtn.addEventListener('click', startRun);
   ui.restartBtn.addEventListener('click', startRun);
   ui.resumeBtn.addEventListener('click', resumeGame);
-  ui.pauseBtn.addEventListener('click', () => {
-    if (state === 'playing') pauseGame();
-  });
-  ui.recenterBtn.addEventListener('click', () => {
-    if (state === 'playing') recenterCamera();
-  });
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -5858,7 +6152,6 @@
   readSafeInsets();
   resizeCanvas();
   updateBestSummary();
-  updateHudDom();
   requestAnimationFrame(frame);
 
   // A small, non-intrusive handle used for testing and curious players.
@@ -5878,7 +6171,7 @@
         arm: { grabbed: arm.grabbed, gx: arm.gx, gy: arm.gy, gnx: arm.gnx, gny: arm.gny, tier: arm.gsolid ? arm.gsolid.tier : -1 },
         aim: { x: aim.x, y: aim.y, active: aim.active },
         camera: { x: camera.x, y: camera.y, zoom: camera.zoom, mode: camera.mode, baseZoom: camera.baseZoom },
-        progress: progressValue(),
+        progress: clamp((START_CENTER_Y - body.y) / TOTAL_ELEV, 0, 1),
         elevationM: elevationMeters(),
         platforms: platforms.map((p) => ({ x: p.x, y: p.y, w: p.w, t: p.t, style: p.style, tier: p.tier })),
         goal: { ...GOAL },
@@ -6014,6 +6307,27 @@
         updatePlaying(FIXED_DT);
         updateCamera(FIXED_DT);
       }
+      return this.snapshot();
+    },
+    // Test helper: drop the hammer at a world point (clamped to the rod and
+    // resolved against the solids) so scripted climbs can start on the right
+    // side of the chimney walls.
+    placeHammer(x, y) {
+      const a = anchorPoint();
+      let dx = x - a.x, dy = y - a.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > ROD_LEN) { dx = (dx / d) * ROD_LEN; dy = (dy / d) * ROD_LEN; }
+      hammer.x = a.x + dx;
+      hammer.y = a.y + dy;
+      hammer.vx = 0;
+      hammer.vy = 0;
+      const rh = collideCircle(hammer.x, hammer.y, HAMMER_R);
+      hammer.x = rh.x;
+      hammer.y = rh.y;
+      aim.x = hammer.x;
+      aim.y = hammer.y;
+      aim.active = true;
+      resetArm();
       return this.snapshot();
     },
   };

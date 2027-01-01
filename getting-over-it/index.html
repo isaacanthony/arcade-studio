@@ -15,63 +15,13 @@
     <canvas id="game" aria-label="Getting Over It — climb the junk mountain with a hammer"></canvas>
     <div class="vignette" aria-hidden="true"></div>
 
-    <header id="hud" aria-label="Game status">
-      <div class="hud-card">
-        <div class="hud-peak" aria-hidden="true">⛰️</div>
-        <div class="hud-metric">
-          <span class="hud-label">Elevation</span>
-          <span id="elevation" class="hud-value">0m</span>
-        </div>
-        <span class="hud-divider" aria-hidden="true"></span>
-        <div class="hud-metric">
-          <span class="hud-label">Time</span>
-          <span id="timer" class="hud-value hud-value--time">0:00</span>
-        </div>
-      </div>
-      <div class="hud-actions">
-        <button id="recenter-btn" class="icon-btn" type="button" aria-label="Recenter camera" title="Recenter camera">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="5.2"></circle>
-            <path d="M12 2.5v3.2M12 18.3v3.2M2.5 12h3.2M18.3 12h3.2"></path>
-            <circle cx="12" cy="12" r="1.4" class="fill"></circle>
-          </svg>
-        </button>
-        <button id="pause-btn" class="icon-btn" type="button" aria-label="Pause game" title="Pause">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8.2 5.5v13M15.8 5.5v13"></path>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <div id="fall-chip" class="fall-chip" aria-live="polite">
-      <span class="fall-chip__icon" aria-hidden="true">↘</span>
-      <span id="fall-count">0 falls</span>
-    </div>
-
-    <div id="control-hint" class="control-hint">
-      <span class="control-hint__mouse" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="5.5"></rect><path d="M12 6.5v3.2"></path></svg>
-      </span>
-      <span class="control-hint__finger" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M9 11.5V5.8a1.8 1.8 0 0 1 3.6 0v4.6-1.2a1.7 1.7 0 0 1 3.4 0v1.7-0.5a1.7 1.7 0 0 1 3.4 0v4.4c0 3.9-2.5 6.7-6.4 6.7h-.8c-2.4 0-3.8-1-5.1-2.8l-2.7-4.1a1.7 1.7 0 0 1 2.7-2L9 15.2"></path></svg>
-      </span>
-      <span id="control-hint-text" class="control-hint__text">Drag to swing the hammer</span>
-    </div>
-
-    <div id="quote" class="quote" role="status" aria-live="polite">
-      <span id="quote-text"></span>
-    </div>
-
     <div id="start-overlay" class="overlay">
       <section class="panel panel--start" aria-labelledby="game-title">
         <div class="crest" aria-hidden="true">
           <span class="crest__mountain">⛰️</span>
           <span class="crest__hammer"></span>
         </div>
-        <p class="eyebrow">A game about patience</p>
         <h1 id="game-title" class="title">Getting<br><span>Over It</span></h1>
-        <p class="lede">A man. A cauldron. A hammer. And a mountain that would rather you didn’t.</p>
 
         <div class="how-to">
           <div class="how-to__row">
@@ -86,7 +36,6 @@
           <span>Start the Climb</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"></path></svg>
         </button>
-        <p class="best-line">Best climb: <span id="start-best">No summit yet</span></p>
       </section>
     </div>
 
@@ -109,7 +58,6 @@
         <div class="sunburst" aria-hidden="true"></div>
         <p class="eyebrow">Against all odds</p>
         <h2 id="win-title" class="title title--win">You Got<br><span>Over It</span></h2>
-        <p id="win-message" class="lede">The view from the top is exactly as unreasonable as you are.</p>
         <div class="result-row result-row--win">
           <div><span>Time</span><strong id="win-time">0:00</strong></div>
           <div><span>Falls</span><strong id="win-falls">0</strong></div>
