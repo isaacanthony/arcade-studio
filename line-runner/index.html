@@ -59,58 +59,60 @@
         }
         
         #start-screen, #game-over-screen {
-            position: absolute;
+            position: fixed;
             top: 0;
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(26, 26, 26, 0.95);
+            background: #1a1a1a;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
             z-index: 20;
             pointer-events: all;
+            padding: 1.5rem;
+            overflow-y: auto;
         }
         
         #game-over-screen {
             display: none;
         }
         
-        .game-title {
-            color: #f5f5f5;
-            font-size: 3rem;
-            font-weight: 800;
-            margin-bottom: 1rem;
-            text-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
-            text-decoration: line-through;
-        }
-        
-        #game-over-screen .game-title {
-            text-decoration: none;
-        }
-        
         .instructions {
             color: #f5f5f5;
-            font-size: 1.1rem;
-            margin-bottom: 2rem;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-top: 1rem;
+            margin-bottom: 1.5rem;
             text-align: center;
             line-height: 1.6;
             text-decoration: none;
             border: none;
         }
         
+        #start-screen .game-title {
+            text-decoration: line-through;
+            margin: 0 0 0.25rem;
+            padding-bottom: 0.25rem;
+            border-bottom: none;
+        }
+        
         .btn {
-            background: #1a1a1a;
-            color: #f5f5f5;
-            border: 2px solid #f5f5f5;
-            padding: 1rem 3rem;
-            font-size: 1.2rem;
-            font-weight: 700;
-            border-radius: 12px;
+            width: 100%;
+            border: 1px solid #f5f5f5;
+            border-radius: 11px;
+            padding: 1.1rem 1.2rem;
+            color: #1a1a1a;
+            background: #f5f5f5;
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
             cursor: pointer;
-            transition: all 0.2s;
-            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
+            transition: transform 0.15s ease;
         }
         
         .btn:hover, .btn:active {
@@ -119,58 +121,128 @@
             box-shadow: 0 6px 16px rgba(255, 255, 255, 0.3);
         }
         
-        .score-display {
-            display: flex;
-            justify-content: center;
-            gap: 0.5rem;
-            width: 100%;
-            margin-bottom: 2rem;
+        .overlay-panel {
+            position: relative;
+            width: min(100%, 26rem);
+            max-height: calc(100svh - 2.5rem);
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding: clamp(1.5rem, 4vh, 2.3rem);
+            border: 1px solid #f5f5f5;
+            border-radius: 20px;
+            background: #1a1a1a;
+            text-align: center;
+            animation: panel-in 0.45s cubic-bezier(0.2, 0.8, 0.25, 1.15) both;
+        }
+        
+        .game-title {
+            margin: 0;
+            color: #f5f5f5;
+            font-size: clamp(2.1rem, 6vh, 3rem);
+            font-weight: 800;
+            line-height: 1;
+            padding-bottom: 0.35rem;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        
+        #start-screen .game-title {
+            text-decoration: line-through;
+            margin: 0 0 0.25rem;
+            padding: 0.25rem 1rem;
+            border-bottom: none;
+        }
+        
+        #game-over-screen .game-title {
+            text-decoration: none;
+        }
+        
+        .score-row {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 1rem;
+            margin: 0 0 0.65rem;
+            padding: 1rem 1rem 0.65rem;
+            background: #1a1a1a;
         }
         
         .score-item {
-            text-align: center;
-            min-width: 120px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
         }
         
-        .score-label {
+        .score-item span {
             color: #f5f5f5;
-            font-size: 1.1rem;
-            font-weight: 500;
-            margin-bottom: 0.5rem;
+            font-size: 0.63rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
         }
         
-        .final-score {
+        .score-item strong {
             color: #f5f5f5;
-            font-size: 2.5rem;
+            font-size: clamp(1.15rem, 3.5vh, 1.5rem);
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+        }
+        
+        .score-divider {
+            width: 1px;
+            height: 2.5rem;
+            background: #f5f5f5;
+        }
+        
+        .overlay-btn {
+            width: 100%;
+            border: 1px solid #f5f5f5;
+            border-radius: 11px;
+            padding: 1.1rem 1.2rem;
+            color: #1a1a1a;
+            background: #f5f5f5;
+            font-size: 0.82rem;
             font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        
+        .overlay-btn:hover {
+            transform: translateY(-1px);
+        }
+        
+        .overlay-btn:active {
+            transform: translateY(0) scale(0.99);
         }
 
         /* Score distribution (black and white) */
         .score-chart {
-            margin: 0 0 1.5rem;
-            padding: 10px 10px 8px;
-            width: min(90vw, 440px);
+            margin: 0 0 1.1rem;
+            padding: 0.65rem 0.65rem 0.5rem;
+            width: 100%;
             text-align: left;
+            border: 1px solid #f5f5f5;
+            border-radius: 12px;
             background: #1a1a1a;
-            border-radius: 8px;
         }
 
         .score-chart-head {
             display: flex;
             align-items: baseline;
             justify-content: space-between;
-            gap: 8px;
-            padding: 0 18px 7px;
+            gap: 0.6rem;
+            padding: 0 0.2rem 0.5rem;
             color: #f5f5f5;
-            font-size: 0.65rem;
-            font-weight: 800;
-            letter-spacing: 0.12em;
+            font-size: 0.63rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
             text-transform: uppercase;
         }
 
         .score-chart-games {
             color: #f5f5f5;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.08em;
             white-space: nowrap;
         }
 
@@ -178,8 +250,8 @@
             display: flex;
             align-items: flex-end;
             justify-content: center;
-            gap: 3px;
-            padding: 2px 6px 0;
+            gap: 4px;
+            padding: 0 0.2rem;
             overflow: hidden;
         }
 
@@ -190,12 +262,12 @@
             flex-direction: column;
             min-width: 0;
             max-width: 25%;
-            padding-bottom: 14px;
+            padding-bottom: 15px;
         }
 
         .chart-bar-area {
             position: relative;
-            height: clamp(62px, 15vw, 84px);
+            height: clamp(60px, 14vw, 82px);
             border-bottom: 1px solid #f5f5f5;
         }
 
@@ -252,6 +324,11 @@
             to { transform: scaleY(1); }
         }
 
+        @keyframes panel-in {
+            from { transform: translateY(14px) scale(0.97); }
+            to { transform: translateY(0) scale(1); }
+        }
+
         /* Confetti */
         .confetti {
             position: fixed;
@@ -259,17 +336,17 @@
             z-index: 1000;
             pointer-events: none;
             animation: confetti-fall 3s ease-out forwards;
-            will-change: transform, opacity;
+            will-change: transform;
         }
 
         @keyframes confetti-fall {
             to {
                 transform: translateY(105vh) rotate(720deg);
-                opacity: 0;
             }
         }
 
         @media (prefers-reduced-motion: reduce) {
+            .overlay-panel,
             .chart-bar {
                 animation: none;
             }
@@ -286,38 +363,43 @@
             <div id="score">0</div>
         </div>
         <div id="start-screen">
-            <div class="game-title">LINE RUNNER</div>
-            <div class="instructions">
-                Swipe up to jump.<br>
-                Swipe down to slide.
+            <div class="overlay-panel">
+                <div class="game-title">LINE RUNNER</div>
+                <div class="instructions">
+                    Swipe up to jump.<br>
+                    Swipe down to duck.
+                </div>
+                <button class="btn" id="start-btn">START</button>
             </div>
-            <button class="btn" id="start-btn">START</button>
         </div>
         <div id="game-over-screen">
-            <div class="game-title">GAME OVER</div>
-            <div class="score-display">
-                <div class="score-item">
-                    <div class="score-label">Score</div>
-                    <div class="final-score" id="final-score">0</div>
+            <div class="overlay-panel">
+                <div class="game-title">Game Over</div>
+                <div class="score-row">
+                    <div class="score-item">
+                        <span>Score</span>
+                        <strong id="final-score">0</strong>
+                    </div>
+                    <div class="score-divider" aria-hidden="true"></div>
+                    <div class="score-item">
+                        <span>Best</span>
+                        <strong id="best-score">0</strong>
+                    </div>
                 </div>
-                <div class="score-item">
-                    <div class="score-label">Best</div>
-                    <div class="final-score" id="best-score">0</div>
-                </div>
+                <figure class="score-chart">
+                    <figcaption class="score-chart-head">
+                        <span>Score Distribution</span>
+                        <span class="score-chart-games" id="score-chart-games">0 games</span>
+                    </figcaption>
+                    <div
+                        class="score-chart-plot"
+                        id="score-chart-plot"
+                        role="img"
+                        aria-label="Score distribution"
+                    ></div>
+                </figure>
+                <button class="overlay-btn" id="restart-btn">Play Again</button>
             </div>
-            <figure class="score-chart">
-                <figcaption class="score-chart-head">
-                    <span>Score distribution</span>
-                    <span class="score-chart-games" id="score-chart-games">0 games</span>
-                </figcaption>
-                <div
-                    class="score-chart-plot"
-                    id="score-chart-plot"
-                    role="img"
-                    aria-label="Score distribution"
-                ></div>
-            </figure>
-            <button class="btn" id="restart-btn">PLAY AGAIN</button>
         </div>
     </div>
 
@@ -381,13 +463,13 @@
             { sx: 449, sy: 180, sw: 52, sh: 12 }   // (2,7)
         ];
 
-        const JUMP_VELOCITY = -18;
+        const JUMP_VELOCITY = -16;
         const GRAVITY = 0.8;
         const SLIDE_DURATION = 900;
         const SLIDE_DROP_DURATION = 200;
         const SLIDE_RISE_DURATION = 250;
 
-        const GROUND_Y_RATIO = 0.65;
+        const GROUND_Y_RATIO = 0.6;
 
         const BASE_GAME_SPEED = 4.5;
         const MAX_GAME_SPEED = 16;
@@ -807,25 +889,16 @@
                 this.canLandOnTop = type !== 'hang';
 
                 const groundLevel = canvas.height * GROUND_Y_RATIO;
+                
+                // All obstacles are the same size
+                this.width = 30;
+                this.height = 120;
 
                 if (type === 'hang') {
-                    // Vertical obstacle: hangs from above with only a low gap
-                    // underneath, so the player must slide under it.
-                    this.width = 20;
-                    this.height = 200 + Math.random() * 40;
-                    this.y = groundLevel - this.height - 20;
-                } else if (type === 'platform') {
-                    // Horizontal obstacle: can be slid under or jumped on top.
-                    this.width = 80 + Math.random() * 40;
-                    this.height = 16 + Math.random() * 8;
-                    const gapBelow = 35 + Math.random() * 20;
-                    this.y = groundLevel - gapBelow - this.height;
+                    // Hangs from above: the player must duck/slide under it
+                    this.y = groundLevel - this.height - 40;
                 } else {
-                    // Vertical ground obstacle: tall enough to demand a jump,
-                    // but low enough to clear (max jump height is ~202px), and
-                    // wide enough to land on top and jump off again.
-                    this.width = 34 + Math.random() * 26;
-                    this.height = 100 + Math.random() * 50;
+                    // Sits on the ground: the player must jump over it
                     this.y = groundLevel - this.height;
                 }
             }
@@ -836,8 +909,41 @@
             
             draw() {
                 ctx.strokeStyle = '#f5f5f5';
+                ctx.fillStyle = '#f5f5f5';
                 ctx.lineWidth = 2;
                 ctx.strokeRect(this.x, this.y, this.width, this.height);
+                
+                // Draw arrow indicator
+                const centerX = this.x + this.width / 2;
+                const centerY = this.y + this.height / 2;
+                
+                if (this.type === 'hang') {
+                    // Down arrow for duck obstacles
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY - 11);
+                    ctx.lineTo(centerX, centerY + 11);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY + 11);
+                    ctx.lineTo(centerX - 5.5, centerY + 5.5);
+                    ctx.lineTo(centerX + 5.5, centerY + 5.5);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    // Up arrow for jump obstacles
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY - 11);
+                    ctx.lineTo(centerX, centerY + 11);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY - 11);
+                    ctx.lineTo(centerX - 5.5, centerY - 5.5);
+                    ctx.lineTo(centerX + 5.5, centerY - 5.5);
+                    ctx.closePath();
+                    ctx.fill();
+                }
             }
             
             collidesWith(player) {
@@ -883,13 +989,9 @@
             );
             
             if (now - lastObstacleTime >= spawnInterval) {
-                // Mix of vertical and horizontal obstacles: 50% slide-under
-                // hanging verticals, 25% jump-over ground verticals, and 25%
-                // horizontal platforms (slide under or jump on top).
-                const roll = Math.random();
-                const type = roll < 0.5
-                    ? 'hang'
-                    : (roll < 0.75 ? 'ground' : 'platform');
+                // Vertical obstacles only: 50% hanging obstacles (slide under)
+                // and 50% ground obstacles (jump over).
+                const type = Math.random() < 0.5 ? 'hang' : 'ground';
                 obstacles.push(new Obstacle(type));
                 lastObstacleTime = now;
             }
